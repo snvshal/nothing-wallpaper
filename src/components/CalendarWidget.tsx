@@ -9,6 +9,7 @@ export default function CalendarWidget() {
   }, []);
 
   const dayNum = String(date.getDate()).padStart(2, "0");
+  const monthName = date.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
   const dayName = date.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
 
   return (
@@ -16,10 +17,10 @@ export default function CalendarWidget() {
       <span className="absolute top-0 right-0 font-dot text-widget-title text-theme-primary tracking-wider select-none">
         {dayName}
       </span>
-      <span
-        className="font-body text-theme-primary tracking-wider select-none leading-none text-widget-display"
-        style={{ transform: "translateY(calc(var(--widget-size) * 0.028))" }}
-      >
+      <span className="absolute -bottom-px left-0 font-dot text-widget-title text-theme-primary tracking-wider select-none">
+        {monthName}
+      </span>
+      <span className="font-body text-theme-primary tracking-wider select-none leading-none text-widget-display">
         {dayNum}
       </span>
     </div>

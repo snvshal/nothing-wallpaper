@@ -12,7 +12,7 @@ Live meteorological weather display with condition emoji, temperature, and city 
 
 ## Layout
 
-Three-row vertical flex column: temperature at top, condition emoji centered, city name at bottom.
+Temperature is anchored at the top-right, the condition emoji stays centered, and the city name is anchored at the bottom-left.
 
 ```
 +---------------------------+
@@ -28,14 +28,14 @@ Three-row vertical flex column: temperature at top, condition emoji centered, ci
 
 ### Temperature
 
-| Property | Value                          |
-| -------- | ------------------------------ |
-| Font     | Doto (`font-dot`)              |
-| Size     | `--widget-size * 0.1`          |
-| Colour   | `--theme-text-primary`         |
-| Position | Top-right (`flex justify-end`) |
-| Case     | Uppercase                      |
-| Content  | Live temperature (e.g. `24°`)  |
+| Property | Value                         |
+| -------- | ----------------------------- |
+| Font     | Doto (`font-dot`)             |
+| Size     | `--widget-size * 0.1`         |
+| Colour   | `--theme-text-primary`        |
+| Position | `absolute top-0 right-0`      |
+| Case     | Uppercase                     |
+| Content  | Live temperature (e.g. `24°`) |
 
 ### Weather Condition Emoji (main visual)
 
@@ -44,21 +44,21 @@ Three-row vertical flex column: temperature at top, condition emoji centered, ci
 | Font        | Noto Emoji (`font-emoji`)                                                               |
 | Size        | `--widget-size * 0.39`                                                                  |
 | Colour      | `--theme-text-primary`                                                                  |
-| Position    | Centered (`my-auto flex items-center justify-center`)                                   |
+| Position    | Centered by the widget's `flex items-center justify-center` container                   |
 | Line height | `leading-none`                                                                          |
 | Mapping     | WMO code & day/night status to Noto Emoji glyphs (sun, 8 astronomical moon phases, etc) |
 
 ### City Name
 
-| Property       | Value                            |
-| -------------- | -------------------------------- |
-| Font           | Google Sans Code (`font-body`)   |
-| Size           | `--widget-size * 0.07`           |
-| Colour         | `--theme-text-secondary`         |
-| Position       | Bottom-left (default flex)       |
-| Letter spacing | `tracking-wider`                 |
-| Case           | Sentence case                    |
-| Content        | Live detected or configured city |
+| Property       | Value                                       |
+| -------------- | ------------------------------------------- |
+| Font           | Doto (`font-dot`)                           |
+| Size           | `--widget-size * 0.1` (`text-widget-title`) |
+| Colour         | `--theme-text-secondary`                    |
+| Position       | `absolute -bottom-px left-0` (1px down)     |
+| Letter spacing | `tracking-wider`                            |
+| Case           | Sentence case                               |
+| Content        | Live detected or configured city            |
 
 ## Behaviour
 

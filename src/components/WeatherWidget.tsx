@@ -38,23 +38,16 @@ export default function WeatherWidget({ city = "", tempUnit = "celsius" }: Weath
   const displayCity = weather?.city ?? (city || "Weather");
 
   return (
-    <>
-      <div className="flex justify-end items-start">
-        <span className="font-dot text-theme-primary select-none text-widget-title">
-          {displayTemp}
-        </span>
-      </div>
-      <div className="my-auto flex items-center justify-center">
-        <span
-          className="font-emoji text-theme-primary select-none leading-none"
-          style={{ fontSize: "calc(var(--widget-size) * 0.39)" }}
-        >
-          {displayEmoji}
-        </span>
-      </div>
-      <div className="font-body text-theme-secondary tracking-wider select-none text-widget-subtitle truncate max-w-full">
+    <div className="relative w-full h-full flex items-center justify-center">
+      <span className="absolute top-0 right-0 font-dot text-theme-primary select-none text-widget-title">
+        {displayTemp}
+      </span>
+      <span className="font-emoji text-theme-primary select-none leading-none text-widget-display">
+        {displayEmoji}
+      </span>
+      <div className="absolute -bottom-px left-0 font-dot text-theme-secondary tracking-wider select-none text-widget-title truncate max-w-full">
         {displayCity}
       </div>
-    </>
+    </div>
   );
 }

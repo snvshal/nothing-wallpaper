@@ -64,11 +64,11 @@ The wallpaper supports two surface material styles (`solid`, `glass`):
 
 Located in `src/assets/fonts/` and `src/assets/emojis/`:
 
-| File                                               | Format       | Typeface         | Role                                                            |
-| -------------------------------------------------- | ------------ | ---------------- | --------------------------------------------------------------- |
-| `Doto/Doto-VariableFont.ttf`                       | TTF variable | Doto             | Dot-matrix display: RAM title, percentage, temp, digital period |
-| `Google_Sans_Code/GoogleSansCode-VariableFont.ttf` | TTF variable | Google Sans Code | Body/UI: date, digital time, city name                          |
-| `NotoEmoji-VariableFont_wght.ttf`                  | TTF variable | Noto Emoji       | Weather cloud emoji                                             |
+| File                                               | Format       | Typeface         | Role                                                                                   |
+| -------------------------------------------------- | ------------ | ---------------- | -------------------------------------------------------------------------------------- |
+| `Doto/Doto-VariableFont.ttf`                       | TTF variable | Doto             | Dot-matrix display: calendar labels, city, RAM title, percentage, temp, digital period |
+| `Google_Sans_Code/GoogleSansCode-VariableFont.ttf` | TTF variable | Google Sans Code | Body/UI: calendar date, digital time                                                   |
+| `NotoEmoji-VariableFont_wght.ttf`                  | TTF variable | Noto Emoji       | Weather cloud emoji                                                                    |
 
 Both font families are SIL OFL 1.1 licensed (`OFL.txt` bundled alongside).
 
@@ -80,7 +80,7 @@ Both font families are SIL OFL 1.1 licensed (`OFL.txt` bundled alongside).
 - **License**: SIL OFL 1.1
 - **Variation axes**: `wght` 100–900, `ROND` 0–100 (`ROND 100` = round dots, matching the NDot aesthetic)
 - **Case**: Uppercase preferred
-- **Wallpaper use**: Calendar day, digital period, weather temperature, RAM title/percentage
+- **Wallpaper use**: Calendar weekday/month, digital period, weather temperature/city, RAM title/percentage
 
 #### Google Sans Code
 
@@ -88,23 +88,24 @@ Both font families are SIL OFL 1.1 licensed (`OFL.txt` bundled alongside).
 - **License**: SIL OFL 1.1
 - **Variation axes**: `wght` 100–800, `MONO` 0–1
 - **Case**: Sentence case
-- **Wallpaper use**: Calendar date, digital time, weather city
+- **Wallpaper use**: Calendar date, digital time
 
 ### Wallpaper Element Mapping
 
-| Element        | Font             | Size                    | Colour        | Case          |
-| -------------- | ---------------- | ----------------------- | ------------- | ------------- |
-| Calendar date  | Google Sans Code | `--widget-size * 0.39`  | `#FFFFFF`     | Sentence case |
-| Calendar day   | Doto             | `--widget-size * 0.1`   | Theme primary | Uppercase     |
-| Digital time   | Google Sans Code | `--widget-size * 0.21`  | `#FFFFFF`     | N/A           |
-| Digital period | Doto             | `--widget-size * 0.085` | Theme primary | Uppercase     |
-| Weather temp   | Doto             | `--widget-size * 0.1`   | `#FFFFFF`     | Uppercase     |
-| Weather city   | Google Sans Code | `--widget-size * 0.07`  | `#DCD7D2`     | Sentence case |
-| Weather emoji  | Noto Emoji       | `--widget-size * 0.39`  | `#FFFFFF`     | N/A           |
-| RAM title      | Doto             | `--widget-size * 0.1`   | `#FFFFFF`     | Uppercase     |
-| RAM percentage | Doto             | `--widget-size * 0.1`   | `#FFFFFF`     | Uppercase     |
+| Element          | Font             | Size                    | Colour        | Case          |
+| ---------------- | ---------------- | ----------------------- | ------------- | ------------- |
+| Calendar date    | Google Sans Code | `--widget-size * 0.39`  | `#FFFFFF`     | Sentence case |
+| Calendar weekday | Doto             | `--widget-size * 0.1`   | Theme primary | Uppercase     |
+| Calendar month   | Doto             | `--widget-size * 0.1`   | Theme primary | Uppercase     |
+| Digital time     | Google Sans Code | `--widget-size * 0.21`  | `#FFFFFF`     | N/A           |
+| Digital period   | Doto             | `--widget-size * 0.085` | Theme primary | Uppercase     |
+| Weather temp     | Doto             | `--widget-size * 0.1`   | `#FFFFFF`     | Uppercase     |
+| Weather city     | Doto             | `--widget-size * 0.1`   | `#DCD7D2`     | Sentence case |
+| Weather emoji    | Noto Emoji       | `--widget-size * 0.39`  | `#FFFFFF`     | N/A           |
+| RAM title        | Doto             | `--widget-size * 0.1`   | `#FFFFFF`     | Uppercase     |
+| RAM percentage   | Doto             | `--widget-size * 0.1`   | `#FFFFFF`     | Uppercase     |
 
-Font sizes are centralized as Tailwind theme tokens in `global.css`: `text-widget-display` (×0.39), `text-widget-time` (×0.21), `text-widget-period` (×0.085), `text-widget-title` (×0.1), `text-widget-subtitle` (×0.07) — tune the scale by editing those five variables only.
+Font sizes are centralized as Tailwind theme tokens in `global.css`: `text-widget-display` (×0.39), `text-widget-time` (×0.21), `text-widget-period` (×0.085), `text-widget-title` (×0.1), and `text-widget-subtitle` (×0.07) — tune the scale by editing those five variables only.
 
 ## Layout
 
@@ -179,13 +180,13 @@ All widget content scales relative to `--widget-size` CSS variable using `calc()
 font-size: calc(var(--widget-size) * 0.39); /* 39% of widget width */
 ```
 
-| Element        | Multiplier | Description                                  |
-| -------------- | ---------- | -------------------------------------------- |
-| Main number    | 0.39       | Calendar date, weather emoji                 |
-| Digital time   | 0.21       | Capsule clock hours and minutes              |
-| Digital period | 0.085      | Capsule clock AM/PM label                    |
-| Title text     | 0.1        | RAM title/percentage, weather temp, day name |
-| Small text     | 0.07       | City name                                    |
+| Element        | Multiplier | Description                                                     |
+| -------------- | ---------- | --------------------------------------------------------------- |
+| Main number    | 0.39       | Calendar date, weather emoji                                    |
+| Digital time   | 0.21       | Capsule clock hours and minutes                                 |
+| Digital period | 0.085      | Capsule clock AM/PM label                                       |
+| Title text     | 0.1        | RAM title/percentage, weather temp/city, calendar weekday/month |
+| Small text     | 0.07       | Secondary widget details                                        |
 
 ### Dot Matrix Grid Standard
 
@@ -203,7 +204,6 @@ Spacing follows the unit the same way:
 | ------------------------ | ---------------------------------- | -------------------------------------- |
 | Widget padding           | 1 unit (`var(--unit)`)             | Inner padding of widget cards          |
 | RAM / History / Year gap | `calc(var(--unit) * 0.85)` / `0.7` | Gap between widget header and dot grid |
-| Calendar nudge           | `calc(var(--widget-size) * 0.028)` | Optical centring of the date number    |
 | Border                   | fixed `1px`                        | Hairline strokes never scale           |
 
 `--widget-size` and `--unit` are set on `documentElement` at runtime so the
