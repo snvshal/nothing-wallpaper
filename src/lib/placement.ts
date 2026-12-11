@@ -16,7 +16,7 @@ export const WIDGET_UNIT_SIZES: Record<string, { w: number; h: number }> = {
   screentime: { w: 9, h: 9 },
   countdown: { w: 9, h: 9 },
   visualizer: { w: 9, h: 9 },
-  year: { w: 9, h: 9 },
+  year: { w: 19, h: 9 },
 };
 
 export interface GridMetrics {
@@ -60,8 +60,8 @@ export interface Position {
 export const DEFAULT_POSITION_UNITS: Record<string, Position> = {
   calendar: { x: 1, y: 1 },
   clock: { x: 11, y: 1 },
-  digital: { x: 31, y: 1 },
-  globe: { x: 41, y: 1 },
+  digital: { x: 41, y: 1 },
+  globe: { x: 51, y: 1 },
   weather: { x: 1, y: 44 },
   screentime: { x: 11, y: 44 },
   countdown: { x: 76, y: 1 },
@@ -103,14 +103,21 @@ export function defaultPositions(m: GridMetrics, screen?: Screen): Record<string
   const bottomY = Math.max(15, numRows - 1);
   const musicY = bottomY - 9;
   const quickControlsY = musicY - 1 - 4;
-  const globeY = numCols < 71 ? 11 : 1;
+  // Keep the top row clear of the right-hand cluster: the Year widget is 19
+  // wide, so Digital and Globe shift right when the grid has room. On narrow
+  // grids Digital drops to the second row (beside Globe) so the wide Year can
+  // stay at the top instead of being pushed down by the collision engine.
+  const digitalX = numCols >= 71 ? 41 : 31;
+  const digitalY = numCols >= 71 ? 1 : 11;
+  const globeX = numCols >= 71 ? 51 : 41;
+  const globeY = numCols >= 81 ? 1 : 11;
 
   const u = m.unit;
   return {
     calendar: { x: offsetX + 1 * u, y: offsetY + 1 * u },
     clock: { x: offsetX + 11 * u, y: offsetY + 1 * u },
-    digital: { x: offsetX + 31 * u, y: offsetY + 1 * u },
-    globe: { x: offsetX + 41 * u, y: offsetY + globeY * u },
+    digital: { x: offsetX + digitalX * u, y: offsetY + digitalY * u },
+    globe: { x: offsetX + globeX * u, y: offsetY + globeY * u },
     weather: { x: offsetX + 1 * u, y: offsetY + musicY * u },
     screentime: { x: offsetX + 11 * u, y: offsetY + musicY * u },
     countdown: { x: offsetX + (rightX - 19) * u, y: offsetY + 1 * u },

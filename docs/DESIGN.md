@@ -193,7 +193,8 @@ font-size: calc(var(--widget-size) * 0.39); /* 39% of widget width */
 
 All vector dot-matrix widgets (RAM usage, Screen Time history, Sand Timer countdown, Year progress) share unified SVG coordinate tokens defined in `src/lib/constants.ts`:
 
-- **`MATRIX_VIEWBOX_WIDTH = 140`** — Standard horizontal SVG coordinate baseline.
+- **`MATRIX_VIEWBOX_WIDTH = 140`** — Standard horizontal SVG coordinate baseline for square matrices (dot spacing ≈ 6.2 coordinate units).
+- **Wide matrices** — the Year progress grid uses the same `MATRIX_DOT_RADIUS = 1.8` and a 10 square cell (34 columns × 11 rows, `0 0 340 110`). The viewBox maps 1:1 to the 19×9 card's content at the default unit, so its dots match the sand timer's dot size.
 - **`MATRIX_DOT_RADIUS = 1.8`** — Unified dot radius across all matrix components.
 - **Active / Inactive Tokens**: `fill-theme-primary` for illuminated state, `fill-theme-inactive` for empty lattice points.
 

@@ -11,7 +11,7 @@ Slowly rotating dot-matrix globe with a marker at the configured Weather city.
 | Padding          | None                                                                 |
 | Surface          | Transparent; opts out of the shared widget background and backdrop   |
 | Border           | Shared `border-widget-subtle` 1px; Widget Red outline while dragging |
-| Initial position | `41u, 1u`; `41u, 11u` when grid < 71 columns                         |
+| Initial position | `51u, 1u` (≥81 columns); `51u, 11u` (71–80); `41u, 11u` (<71)        |
 
 ## Layout
 

@@ -4,13 +4,13 @@
 
 ## DraggableWidget Config
 
-| Property         | Value                         |
-| ---------------- | ----------------------------- |
-| Size             | 9x4 grid units (180px x 80px) |
-| Border radius    | Capsule / Pill (`9999px`)     |
-| Padding          | None (`noPadding=true`)       |
-| Inner padding    | `0.5u` on all sides           |
-| Initial position | `{ x: 31, y: 1 }` (units)     |
+| Property         | Value                                                        |
+| ---------------- | ------------------------------------------------------------ |
+| Size             | 9x4 grid units (180px x 80px)                                |
+| Border radius    | Capsule / Pill (`9999px`)                                    |
+| Padding          | None (`noPadding=true`)                                      |
+| Inner padding    | `0.5u` on all sides                                          |
+| Initial position | `{ x: 41, y: 1 }`; `{ x: 31, y: 11 }` when grid < 71 columns |
 
 ## Layout
 

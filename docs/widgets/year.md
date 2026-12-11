@@ -1,31 +1,35 @@
 # Year Progress Widget
 
-Year-in-dots tracker. One dot represents one day of the current calendar year: elapsed days illuminate, today is a single Widget Red dot, and remaining days stay dim.
+Year-in-dots tracker. One dot represents one day of the current calendar year: elapsed days illuminate, today is a single Widget Red dot, and remaining days stay dim. The days sit on a single uniform dot grid that fills the card, reading left to right and top to bottom.
 
 ## DraggableWidget Config
 
 | Property         | Value                             |
 | ---------------- | --------------------------------- |
-| Size             | 9x9 grid units (144px x 144px)    |
+| Size             | 19x9 grid units (380px x 180px)   |
 | Border radius    | Standard (`var(--radius-widget)`) |
 | Padding          | Default (`var(--unit)`)           |
 | Initial position | `{ x: 21, y: 1 }` (units)         |
 
 ## Layout
 
-Single header row at top, a `0.4u` gap, then the dot-matrix year filling the remaining space at full widget width.
+Single header row at top, a `0.4u` gap, then one uniform dot grid spanning the card width and nearly the full remaining height. The viewBox maps 1:1 to the content at the default unit, so the dots render at exactly the same size as the sand timer's dots, with equal horizontal and vertical gaps. Days fill left to right, then top to bottom: Jan 1 is the top-left dot, and the last dot of the year can leave the rest of the final row empty.
 
 ```
-+---------------------------+
-| 2026              74.5%   |
-|                           |
-| . . . . . . . . . .       |
-| . . . . . . . . . .       |
-| . . . . . . . . . .       |
-| . . . . . . . . . .       |
-| ...                       |
-| . . . . . . . . . .       |
-+---------------------------+
++-------------------------------------------------------------------+
+| 2026                                                        74.5% |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . |
+|   . . . . . . . . . . . . . . . . . . . . . . . . .               |
++-------------------------------------------------------------------+
 ```
 
 ## Elements
@@ -57,17 +61,19 @@ Single header row at top, a `0.4u` gap, then the dot-matrix year filling the rem
 
 ### SVG Specs
 
-| Property   | Value                                        |
-| ---------- | -------------------------------------------- |
-| ViewBox    | `0 0 140 112`                                |
-| Columns    | 22                                           |
-| Rows       | 17                                           |
-| Dot radius | `MATRIX_DOT_RADIUS` (1.8)                    |
-| Fill order | Bottom row first, left to right, then upward |
+| Property   | Value                                                |
+| ---------- | ---------------------------------------------------- |
+| ViewBox    | `0 0 340 110`                                        |
+| Columns    | 34                                                   |
+| Rows       | 11                                                   |
+| Dot radius | `MATRIX_DOT_RADIUS` (1.8)                            |
+| Cell       | 10 x 10 (square, equal horizontal and vertical gaps) |
+| Fill order | Left to right, then top to bottom                    |
 
-- Jan 1 is the bottom-left dot; the final partial row appears at the top.
-- 374 lattice cells; only `totalDays` (365 or 366) render, leaving a short trailing row.
-- A leap year renders 366 dots; a common year renders 365.
+- Jan 1 is the top-left dot; the grid fills row by row.
+- 374 cells; exactly `totalDays` (365 or 366) render, so the visible dot count always equals the number of days in the year.
+- The leftover cells (always fewer than a full row) stay empty, marking where the year ends.
+- The viewBox maps 1:1 to the card's content at the default grid unit, so the dots match the sand timer's dot size.
 
 ### Dot Colours
 
