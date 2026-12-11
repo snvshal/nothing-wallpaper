@@ -162,13 +162,8 @@ fn point_is_on_desktop(screen_pt: POINT) -> bool {
         }
 
         let webview_hwnd = WEBVIEW_HWND.load(Ordering::Relaxed);
-        if webview_hwnd != 0
+        webview_hwnd != 0
             && (target.0 as isize == webview_hwnd || hwnd_under.0 as isize == webview_hwnd)
-        {
-            return true;
-        }
-
-        false
     }
 }
 
