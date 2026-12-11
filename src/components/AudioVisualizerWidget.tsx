@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../lib/tauri";
-import { MATRIX_DOT_RADIUS } from "../lib/constants";
+import { MATRIX_DOT_RADIUS, matrixGrid } from "../lib/constants";
 
 const BANDS = 12;
 const COLS = 16;
 const ROWS = 16;
 const EMPTY = Array.from({ length: BANDS }, () => 0);
-const DOT_SPACING = 8.4;
-const DOT_ORIGIN = 7;
+const GRID = matrixGrid(COLS, ROWS);
 
 export default function AudioVisualizerWidget() {
   const [levels, setLevels] = useState<number[]>(EMPTY);
@@ -54,7 +53,7 @@ export default function AudioVisualizerWidget() {
     <div className="w-full h-full flex flex-col items-center justify-center select-none overflow-hidden">
       <svg
         className="w-full flex-1 min-h-0"
-        viewBox="0 0 140 140"
+        viewBox={`0 0 ${GRID.width} ${GRID.height}`}
         preserveAspectRatio="xMidYMid meet"
         aria-label="Live system audio visualizer"
         role="img"
@@ -76,8 +75,8 @@ export default function AudioVisualizerWidget() {
           );
           const activeRows = Math.round(level * ROWS);
           const isActive = rowFromBottom < activeRows;
-          const cx = DOT_ORIGIN + col * DOT_SPACING;
-          const cy = DOT_ORIGIN + row * DOT_SPACING;
+          const cx = GRID.origin + col * GRID.spacing;
+          const cy = GRID.origin + row * GRID.spacing;
           return (
             <circle
               key={index}

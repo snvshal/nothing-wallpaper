@@ -67,7 +67,7 @@ Located in `src/assets/fonts/` and `src/assets/emojis/`:
 | File                                               | Format       | Typeface         | Role                                                            |
 | -------------------------------------------------- | ------------ | ---------------- | --------------------------------------------------------------- |
 | `Doto/Doto-VariableFont.ttf`                       | TTF variable | Doto             | Dot-matrix display: RAM title, percentage, temp, digital period |
-| `Google_Sans_Code/GoogleSansCode-VariableFont.ttf` | TTF variable | Google Sans Code | Body/UI: date, digital time, city name, RAM GB values           |
+| `Google_Sans_Code/GoogleSansCode-VariableFont.ttf` | TTF variable | Google Sans Code | Body/UI: date, digital time, city name                          |
 | `NotoEmoji-VariableFont_wght.ttf`                  | TTF variable | Noto Emoji       | Weather cloud emoji                                             |
 
 Both font families are SIL OFL 1.1 licensed (`OFL.txt` bundled alongside).
@@ -88,7 +88,7 @@ Both font families are SIL OFL 1.1 licensed (`OFL.txt` bundled alongside).
 - **License**: SIL OFL 1.1
 - **Variation axes**: `wght` 100–800, `MONO` 0–1
 - **Case**: Sentence case
-- **Wallpaper use**: Calendar date, digital time, weather city, RAM GB values
+- **Wallpaper use**: Calendar date, digital time, weather city
 
 ### Wallpaper Element Mapping
 
@@ -103,9 +103,8 @@ Both font families are SIL OFL 1.1 licensed (`OFL.txt` bundled alongside).
 | Weather emoji  | Noto Emoji       | `--widget-size * 0.39`  | `#FFFFFF`     | N/A           |
 | RAM title      | Doto             | `--widget-size * 0.1`   | `#FFFFFF`     | Uppercase     |
 | RAM percentage | Doto             | `--widget-size * 0.1`   | `#FFFFFF`     | Uppercase     |
-| RAM GB values  | Google Sans Code | `--widget-size * 0.06`  | `#DCD7D2`     | N/A           |
 
-Font sizes are centralized as Tailwind theme tokens in `global.css`: `text-widget-display` (×0.39), `text-widget-time` (×0.21), `text-widget-period` (×0.085), `text-widget-title` (×0.1), `text-widget-subtitle` (×0.07), `text-widget-detail` (×0.06) — tune the scale by editing those six variables only.
+Font sizes are centralized as Tailwind theme tokens in `global.css`: `text-widget-display` (×0.39), `text-widget-time` (×0.21), `text-widget-period` (×0.085), `text-widget-title` (×0.1), `text-widget-subtitle` (×0.07) — tune the scale by editing those five variables only.
 
 ## Layout
 
@@ -187,25 +186,25 @@ font-size: calc(var(--widget-size) * 0.39); /* 39% of widget width */
 | Digital period | 0.085      | Capsule clock AM/PM label                    |
 | Title text     | 0.1        | RAM title/percentage, weather temp, day name |
 | Small text     | 0.07       | City name                                    |
-| Detail text    | 0.06       | RAM GB values                                |
 
 ### Dot Matrix Grid Standard
 
-All vector dot-matrix widgets (RAM usage, Screen Time history, Sand Timer countdown, Year progress) share unified SVG coordinate tokens defined in `src/lib/constants.ts`:
+All vector dot-matrix widgets (RAM usage, Audio Visualizer, Screen Time history, Sand Timer countdown, Year progress) share unified SVG coordinate tokens and the `matrixGrid(cols, rows, width?)` helper defined in `src/lib/constants.ts`:
 
-- **`MATRIX_VIEWBOX_WIDTH = 140`** — Standard horizontal SVG coordinate baseline for square matrices (dot spacing ≈ 6.2 coordinate units).
-- **Wide matrices** — the Year progress grid uses the same `MATRIX_DOT_RADIUS = 1.8` and a 10 square cell (34 columns × 11 rows, `0 0 340 110`). The viewBox maps 1:1 to the 19×9 card's content at the default unit, so its dots match the sand timer's dot size.
+- **`MATRIX_VIEWBOX_WIDTH = 140`** — Standard horizontal SVG coordinate baseline for 9×9 matrices (Sand Timer, Audio Visualizer, RAM, and Screen Time).
+- **`matrixGrid(cols, rows, width?)`** — Places outermost dot centers at `origin = MATRIX_DOT_RADIUS` (`1.8`) with uniform horizontal/vertical spacing `(width - 2 * origin) / (cols - 1)` so outer dot edges sit flush with `DraggableWidget`'s `1u` card padding and header text edges (Audio Visualizer, RAM, Screen Time, Year Progress; Sand Timer keeps a centered `10×10` grid with `origin = 8.5`, `spacing = 13.67`).
+- **Wide matrices** — the Year progress grid uses the same `MATRIX_DOT_RADIUS = 1.8` and `matrixGrid(34, 11, 340)` (`0 0 340 105.54`, uniform `10.19` pitch). The viewBox maps 1:1 to the 19×9 card's content at the default unit, so its dots match the sand timer's dot size.
 - **`MATRIX_DOT_RADIUS = 1.8`** — Unified dot radius across all matrix components.
-- **Active / Inactive Tokens**: `fill-theme-primary` for illuminated state, `fill-theme-inactive` for empty lattice points.
+- **Active / Inactive Tokens**: `fill-theme-primary` for illuminated state, `fill-theme-inactive` for empty lattice points, and `fill-nothing-widget-red` for highlighted accents (Year today dot) in `src/styles/global.css`.
 
 Spacing follows the unit the same way:
 
-| Element          | Value                              | Description                         |
-| ---------------- | ---------------------------------- | ----------------------------------- |
-| Widget padding   | 1 unit (`var(--unit)`)             | Inner padding of widget cards       |
-| RAM label margin | `calc(var(--unit) * 0.25)`         | Gap under RAM title/percentage rows |
-| Calendar nudge   | `calc(var(--widget-size) * 0.028)` | Optical centring of the date number |
-| Border           | fixed `1px`                        | Hairline strokes never scale        |
+| Element                  | Value                              | Description                            |
+| ------------------------ | ---------------------------------- | -------------------------------------- |
+| Widget padding           | 1 unit (`var(--unit)`)             | Inner padding of widget cards          |
+| RAM / History / Year gap | `calc(var(--unit) * 0.85)` / `0.7` | Gap between widget header and dot grid |
+| Calendar nudge           | `calc(var(--widget-size) * 0.028)` | Optical centring of the date number    |
+| Border                   | fixed `1px`                        | Hairline strokes never scale           |
 
 `--widget-size` and `--unit` are set on `documentElement` at runtime so the
 `:root`-level token calcs recompute whenever the grid unit changes.

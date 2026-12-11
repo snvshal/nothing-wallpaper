@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { MATRIX_DOT_RADIUS } from "../lib/constants";
+import { MATRIX_DOT_RADIUS, MATRIX_VIEWBOX_WIDTH } from "../lib/constants";
 
 const COLS = 10;
 const ROWS = 10;
@@ -103,7 +103,10 @@ export default function CountdownWidget() {
 
   return (
     <div className="w-full h-full flex items-center justify-center select-none overflow-hidden">
-      <svg className="w-full h-full" viewBox="0 0 140 140">
+      <svg
+        className="w-full h-full"
+        viewBox={`0 0 ${MATRIX_VIEWBOX_WIDTH} ${MATRIX_VIEWBOX_WIDTH}`}
+      >
         {Array.from({ length: ROWS }).map((_, row) => {
           const cy = 8.5 + row * 13.67;
           return Array.from({ length: COLS }).map((_, col) => {

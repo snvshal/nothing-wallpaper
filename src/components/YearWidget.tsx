@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MATRIX_DOT_RADIUS } from "../lib/constants";
+import { MATRIX_DOT_RADIUS, matrixGrid } from "../lib/constants";
 import { getYearProgress } from "../lib/year";
 
 // One dot per day on a single uniform lattice. 34 x 11 = 374 cells is the
@@ -7,10 +7,7 @@ import { getYearProgress } from "../lib/year";
 // day of the longest year (366), leaving only the final few cells unused.
 const COLS = 34;
 const ROWS = 11;
-const CELL = 10;
-const VIEWBOX_WIDTH = COLS * CELL;
-const VIEWBOX_HEIGHT = ROWS * CELL;
-const ORIGIN = CELL / 2;
+const GRID = matrixGrid(COLS, ROWS, 340);
 
 function dotClass(index: number, todayIndex: number): string {
   if (index === todayIndex) return "fill-nothing-widget-red";
@@ -32,13 +29,13 @@ export default function YearWidget() {
   return (
     <div
       className="w-full h-full flex flex-col justify-start select-none overflow-hidden"
-      style={{ gap: "calc(var(--unit) * 0.4)" }}
+      style={{ gap: "calc(var(--unit) * 0.7)" }}
     >
       <div className="flex justify-between items-start w-full">
         <div className="font-dot text-theme-primary tracking-widest leading-none text-widget-title">
           {year}
         </div>
-        <div className="font-dot text-theme-primary tracking-widest leading-none text-widget-title">
+        <div className="font-dot text-theme-primary tracking-widest leading-none text-widget-title text-right">
           {percent.toFixed(1)}%
         </div>
       </div>
@@ -46,8 +43,8 @@ export default function YearWidget() {
       <div className="w-full flex-1 min-h-0">
         <svg
           className="w-full h-full block"
-          viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
-          preserveAspectRatio="xMidYMid meet"
+          viewBox={`0 0 ${GRID.width} ${GRID.height}`}
+          preserveAspectRatio="xMidYMax meet"
           role="img"
           aria-label={`Year ${year} progress: ${percent.toFixed(1)} percent complete, ${daysRemaining} days remaining`}
         >
@@ -61,8 +58,8 @@ export default function YearWidget() {
               return (
                 <circle
                   key={`${row}-${col}`}
-                  cx={ORIGIN + col * CELL}
-                  cy={ORIGIN + row * CELL}
+                  cx={GRID.origin + col * GRID.spacing}
+                  cy={GRID.origin + row * GRID.spacing}
                   r={MATRIX_DOT_RADIUS}
                   className={dotClass(index, todayIndex)}
                 />

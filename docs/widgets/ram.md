@@ -4,55 +4,48 @@ Real-time memory usage monitor with dot-matrix graph.
 
 ## DraggableWidget Config
 
-| Property         | Value                         |
-| ---------------- | ----------------------------- |
-| Border radius    | `var(--radius-widget)` (24px) |
-| Padding          | Default (`p-4`, 16px)         |
-| Initial position | `{ x: 256, y: 256 }`          |
+| Property         | Value                             |
+| ---------------- | --------------------------------- |
+| Size             | 9x9 grid units (180px x 180px)    |
+| Border radius    | Standard (`var(--radius-widget)`) |
+| Padding          | Default (`var(--unit)`)           |
+| Initial position | `{ x: 86, y: 1 }` (units)         |
 
 ## Layout
 
-Two sections: stats row at top, dot-matrix graph filling remaining space.
+One stat row at top, a `calc(var(--unit) * 0.85)` gap below it, then the
+dot-matrix graph anchored to the bottom of the remaining space.
 
 ```
-+---------------------------+
-| RAM              45.2%    |
-| 16.0 GB         7.2 GB    |
-|                           |
-| . . . . . . . . . .      |
-| . . . . . . . . . .      |
-| . . O O O . . . . .      |
-| . . O O O . . . . .      |
-| . . O O O . . . . .      |
-| O O O O O . . . . .      |
-| O O O O O O . . . .      |
-| O O O O O O O . . .      |
-| O O O O O O O O . .      |
-| O O O O O O O O O .      |
-+---------------------------+
++-----------------------------------+
+| RAM                         45.2% |
+|                                   |
+| . . . . . . . . . . . . . . . . . |
+| . . . . . . . . . . . . . . . . . |
+| . . . . . . . . . . . . . . . . . |
+| . . . . . . . . . . . . . . . . . |
+| . . . . . . . . . . . . . . . . . |
+| . . . . . . O O O . . . . . . . . |
+| . . . . . O O O O . . . . . . . . |
+| . . . . O O O O O O . . . . . . . |
+| . . . O O O O O O O O . . . . . . |
+| . . O O O O O O O O O O . . . . . |
+| . O O O O O O O O O O O O . . . . |
+| O O O O O O O O O O O O O . . . . |
++-----------------------------------+
 ```
 
 ## Elements
 
 ### Title "RAM" (top-left)
 
-| Property       | Value                            |
-| -------------- | -------------------------------- |
-| Font           | Doto (`font-dot`)                |
-| Size           | `--widget-size * 0.1`            |
-| Colour         | `text-nothing-white` (`#FFFFFF`) |
-| Letter spacing | `tracking-widest`                |
-| Line height    | `leading-none`                   |
-
-### Total GB (below title)
-
-| Property   | Value                            |
-| ---------- | -------------------------------- |
-| Font       | Google Sans Code (`font-body`)   |
-| Size       | `--widget-size * 0.06`           |
-| Colour     | `text-nothing-ngrey` (`#DCD7D2`) |
-| Margin top | `mt-1` (4px)                     |
-| Format     | `{totalGB} GB` (e.g. "16.0 GB")  |
+| Property       | Value                 |
+| -------------- | --------------------- |
+| Font           | Doto (`font-dot`)     |
+| Size           | `--widget-size * 0.1` |
+| Colour         | `text-theme-primary`  |
+| Letter spacing | `tracking-widest`     |
+| Line height    | `leading-none`        |
 
 ### Percentage (top-right)
 
@@ -60,47 +53,41 @@ Two sections: stats row at top, dot-matrix graph filling remaining space.
 | -------------- | ------------------------------------------ |
 | Font           | Doto (`font-dot`)                          |
 | Size           | `--widget-size * 0.1`                      |
-| Colour         | `text-nothing-white` (`#FFFFFF`)           |
+| Colour         | `text-theme-primary`                       |
 | Letter spacing | `tracking-widest`                          |
 | Line height    | `leading-none`                             |
 | Alignment      | Right (`text-right`)                       |
 | Format         | `{percent}%` with 1 decimal (e.g. "45.2%") |
 
-### Used GB (below percentage)
-
-| Property   | Value                            |
-| ---------- | -------------------------------- |
-| Font       | Google Sans Code (`font-body`)   |
-| Size       | `--widget-size * 0.06`           |
-| Colour     | `text-nothing-ngrey` (`#DCD7D2`) |
-| Margin top | `mt-1` (4px)                     |
-| Alignment  | Right (`text-right`)             |
-| Format     | `{usedGB} GB` (e.g. "7.2 GB")    |
-
 ## Dot-Matrix Graph
 
 ### SVG Specs
 
-| Property       | Value             |
-| -------------- | ----------------- |
-| ViewBox        | `0 0 140 68`      |
-| Columns        | 20                |
-| Rows           | 10                |
-| Dot radius     | 1.8               |
-| Column spacing | 6.8               |
-| Row spacing    | 6.2               |
-| Origin offset  | 5px from top-left |
+| Property      | Value                                                        |
+| ------------- | ------------------------------------------------------------ |
+| ViewBox       | `0 0 140 103.63` (`matrixGrid(16, 12)`)                      |
+| Columns       | 16                                                           |
+| Rows          | 12                                                           |
+| Dot radius    | `MATRIX_DOT_RADIUS` (1.8)                                    |
+| Dot spacing   | ~9.09 (matches Audio Visualizer horizontal & vertical pitch) |
+| Origin offset | 1.8 (outer dot edges flush with `1u` card padding & header)  |
+
+Uses `matrixGrid(16, 12)` in `src/lib/constants.ts`, matching Audio
+Visualizer's spacing (`~9.09`) and edge-flush `1.8` origin so left/right dot
+edges align directly under `RAM` and `{percent}%`. The grid anchors to the
+bottom (`xMidYMax meet`) with `calc(var(--unit) * 0.85)` separating the stat
+row from the grid.
 
 ### Dot Colours
 
-| State    | Fill                     | Description      |
-| -------- | ------------------------ | ---------------- |
-| Active   | `#FFFFFF`                | Memory usage dot |
-| Inactive | `rgba(255,255,255,0.15)` | Background dot   |
+| State    | Class                 | Description      |
+| -------- | --------------------- | ---------------- |
+| Active   | `fill-theme-primary`  | Memory usage dot |
+| Inactive | `fill-theme-inactive` | Background dot   |
 
 ### Graph Logic
 
-- History stores last 20 data points (one per column)
+- History stores last 16 data points (one per column)
 - New data pushes in from the right, oldest drops off the left
 - Active rows calculated: `Math.max(1, Math.round((usedPercent / 100) * ROWS))`
 - Dots fill from bottom up
@@ -113,7 +100,7 @@ Two sections: stats row at top, dot-matrix graph filling remaining space.
 | Data source     | `invoke("get_memory_usage")` (Tauri IPC to Rust) |
 | Rust command    | `get_memory_usage` in `src-tauri/src/lib.rs`     |
 | sysinfo crate   | v0.39                                            |
-| History size    | 20 data points                                   |
+| History size    | 16 data points                                   |
 | Fallback        | Keeps default values (0%) if invoke fails        |
 
 ### Data Structure
@@ -124,13 +111,5 @@ interface MemoryInfo {
   used_bytes: number;
   available_bytes: number;
   used_percent: number;
-}
-```
-
-### GB Formatting
-
-```typescript
-function formatGB(bytes: number): string {
-  return (bytes / 1073741824).toFixed(1);
 }
 ```

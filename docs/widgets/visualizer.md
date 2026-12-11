@@ -5,7 +5,7 @@ Live 9×9 system output visualizer. A 12-band spectrum animates inside a square 
 ## Layout and appearance
 
 - Uses the standard 9×9 widget footprint, card radius, and padding.
-- The SVG uses a centered 16×16 (256-dot) grid in the shared `140×140` matrix space, with `MATRIX_DOT_RADIUS` (`1.8`) from `src/lib/constants.ts`.
+- The SVG uses a 16×16 (256-dot) grid via `matrixGrid(16, 16)` in the shared `140×140` matrix space (`origin = MATRIX_DOT_RADIUS = 1.8`, `spacing ≈ 9.09`), keeping outer dot edges flush with the `1u` card padding.
 - Active dots use `fill-theme-primary`; inactive dots use `fill-theme-inactive`, matching the RAM and Sand Timer matrices in light and dark themes.
 - Twelve analyzed audio bands are interpolated across 16 columns; each column rises from the bottom edge. The denser, label-free matrix scales with the grid unit.
 - No album metadata or playback controls; the existing Music widget remains the playback surface.

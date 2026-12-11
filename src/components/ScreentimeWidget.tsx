@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { isTauri } from "../lib/tauri";
-import { MATRIX_DOT_RADIUS } from "../lib/constants";
+import { MATRIX_DOT_RADIUS, matrixGrid } from "../lib/constants";
 
 export interface ScreenTimeApp {
   name: string;
@@ -95,8 +95,10 @@ function renderDuration(totalSeconds: number) {
   );
 }
 
-const COLS = 20;
-const ROWS = 10;
+const COLS = 16;
+const ROWS = 12;
+const DAYS = COLS / 2;
+const GRID = matrixGrid(COLS, ROWS);
 
 export default function ScreentimeWidget() {
   const [data, setData] = useState<ScreenTimeData>(() =>
@@ -138,12 +140,9 @@ export default function ScreentimeWidget() {
     }
   }, [viewMode]);
 
-  // History scaling: Highest day in 10-day window rounded UP to whole hours
-  const rawMaxSeconds = Math.max(
-    3600,
-    ...data.history_days.map((d) => d.seconds),
-    data.total_seconds,
-  );
+  // History scaling: Highest day in 8-day window rounded UP to whole hours
+  const recentDays = data.history_days.slice(-DAYS);
+  const rawMaxSeconds = Math.max(3600, ...recentDays.map((d) => d.seconds), data.total_seconds);
   const targetMaxHours = Math.max(1, Math.ceil(rawMaxSeconds / 3600));
   const targetMaxSeconds = targetMaxHours * 3600;
 
@@ -170,7 +169,7 @@ export default function ScreentimeWidget() {
           handleToggle();
         }
       }}
-      title="Click to toggle Today / 10-Day History"
+      title="Click to toggle Today / 8-Day History"
     >
       {viewMode === "today" ? (
         <>
@@ -216,11 +215,11 @@ export default function ScreentimeWidget() {
       ) : (
         <>
           {/* History View Header (Top) */}
-          <div className="flex justify-between items-center w-full">
+          <div className="flex justify-between items-start w-full">
             <div className="font-dot text-theme-primary tracking-widest leading-none text-widget-title">
               HISTORY
             </div>
-            <div className="font-dot text-theme-primary tracking-widest leading-none text-widget-title">
+            <div className="font-dot text-theme-primary tracking-widest leading-none text-widget-title text-right">
               <span>
                 {targetMaxHours}
                 <span className="text-[0.7em] ml-px font-dot">H</span>
@@ -228,28 +227,33 @@ export default function ScreentimeWidget() {
             </div>
           </div>
 
-          {/* 10-Day Dot Matrix Grid (Aligned at Bottom) */}
-          <div className="w-full flex items-center justify-center mt-auto overflow-hidden">
-            <svg className="w-full block h-auto" viewBox="0 0 140 68">
+          {/* 8-Day Dot Matrix Grid (Matches RAM 16x12 Grid) */}
+          <div className="w-full flex-1 min-h-0" style={{ marginTop: "calc(var(--unit) * 0.85)" }}>
+            <svg
+              className="w-full h-full block"
+              viewBox={`0 0 ${GRID.width} ${GRID.height}`}
+              preserveAspectRatio="xMidYMax meet"
+            >
               {Array.from({ length: COLS }).map((_, col) => {
-                // 10 days: 2 columns per day (d = 0..9)
+                // 8 days: 2 columns per day (right-aligned so today sits at the last pair)
                 const dayIndex = Math.floor(col / 2);
-                const dayData = data.history_days[dayIndex];
-                // For today (index 9), take the higher of history or live total_seconds
+                const srcIndex = dayIndex - (DAYS - recentDays.length);
+                const dayData = srcIndex >= 0 ? recentDays[srcIndex] : undefined;
+                // For today (last day slot), take the higher of history or live total_seconds
                 const seconds =
-                  dayIndex === 9
+                  dayIndex === DAYS - 1
                     ? Math.max(dayData?.seconds ?? 0, data.total_seconds)
                     : (dayData?.seconds ?? 0);
 
                 const activeRows =
                   seconds > 0 ? Math.max(1, Math.round((seconds / targetMaxSeconds) * ROWS)) : 0;
 
-                const cx = 5 + col * 6.8;
+                const cx = GRID.origin + col * GRID.spacing;
 
                 return Array.from({ length: ROWS }).map((_, rowFromTop) => {
                   const rowFromBottom = ROWS - 1 - rowFromTop;
                   const isActive = rowFromBottom < activeRows;
-                  const cy = 5 + rowFromTop * 6.2;
+                  const cy = GRID.origin + rowFromTop * GRID.spacing;
 
                   return (
                     <circle

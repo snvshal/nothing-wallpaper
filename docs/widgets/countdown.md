@@ -6,10 +6,10 @@ Nothing OS / Glyph-style live digital hourglass visualizer. 60 dots representing
 
 | Property         | Value                             |
 | ---------------- | --------------------------------- |
-| Size             | 9x9 grid units (144px x 144px)    |
+| Size             | 9x9 grid units (180px x 180px)    |
 | Border radius    | Standard (`var(--radius-widget)`) |
-| Padding          | Default (`p-4` / `16px`)          |
-| Initial position | `{ x: 16, y: 26 }` (units)        |
+| Padding          | Default (`var(--unit)`)           |
+| Initial position | `{ x: 76, y: 1 }` (units)         |
 
 ## Layout
 
@@ -32,14 +32,14 @@ Nothing OS / Glyph-style live digital hourglass visualizer. 60 dots representing
 
 ### Dot Matrix Sandglass (10×10 Grid)
 
-| Property       | Value                                                                                          |
-| -------------- | ---------------------------------------------------------------------------------------------- |
-| Matrix Grid    | SVG 10 columns × 10 rows (`viewBox="0 0 140 140"`), 100 dots total (`r=1.8`)                   |
-| Top Chamber    | Rows 0..5 (60 dots total); empties from lowest row (Row 5) up to ceiling (Row 0)               |
-| Transit Drop   | Active falling particle travels straight down its corresponding vertical column (`col = s%10`) |
-| Bottom Chamber | Rows 4..9 (60 dots total); fills and stacks layer-by-layer from floor (Row 9) upward           |
-| Active Dots    | `fill-theme-primary` (solid theme token)                                                       |
-| Inactive Dots  | `fill-theme-inactive` (grey inactive theme token)                                              |
+| Property       | Value                                                                                                                     |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Matrix Grid    | SVG 10 columns × 10 rows (`viewBox="0 0 140 140"` via `MATRIX_VIEWBOX_WIDTH`), 100 dots (`r=1.8` via `MATRIX_DOT_RADIUS`) |
+| Top Chamber    | Rows 0..5 (60 dots total); empties from lowest row (Row 5) up to ceiling (Row 0)                                          |
+| Transit Drop   | Active falling particle travels straight down its corresponding vertical column (`col = s%10`)                            |
+| Bottom Chamber | Rows 4..9 (60 dots total); fills and stacks layer-by-layer from floor (Row 9) upward                                      |
+| Active Dots    | `fill-theme-primary` (solid theme token)                                                                                  |
+| Inactive Dots  | `fill-theme-inactive` (grey inactive theme token)                                                                         |
 
 ## Behaviour
 
