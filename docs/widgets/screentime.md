@@ -18,12 +18,13 @@ Nothing OS / Digital Wellbeing-style interactive activity tracker with two flipp
 
 ```
 +-----------------------------------+
-| (•)                        4H15M  |  <- Top: 16x16px red circle (left) & Total (right)
+| (•)                        4H15M  |  <- Top: red circle (left) & Total (right)
 |                                   |
-| VS Code                    2H15M |  <- Bottom: Top 3 most-used apps
+| VS Code                       2H  |  <- Bottom: Top 4 most-used apps
 | Chrome                      1H15M |
 | Spotify                      30M |
-| Other                        15M |  <- 4th category: remainder of total time
+| Terminal                     15M |
+| Other                        15M |  <- 5th category: remainder of total time
 +-----------------------------------+
 ```
 
@@ -50,7 +51,7 @@ Nothing OS / Digital Wellbeing-style interactive activity tracker with two flipp
 | ------------ | ----------------------------------------------------------------------------------------------- |
 | Header Left  | Red circle with `var(--text-widget-title)` size token (`rounded-full bg-nothing-widget-red`)    |
 | Header Right | Today's total duration in `font-dot text-theme-primary text-widget-title` (`H`/`M` sub-sized)   |
-| App List     | Top 3 apps + "Other" in `text-widget-subtitle font-body text-theme-primary` (`H`/`M` sub-sized) |
+| App List     | Top 4 apps + "Other" in `text-widget-subtitle font-body text-theme-primary` (`H`/`M` sub-sized) |
 
 ### 8-Day History Matrix View
 

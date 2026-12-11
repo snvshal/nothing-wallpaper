@@ -1459,7 +1459,7 @@ fn get_screen_time() -> ScreenTimeData {
 
     let mut top_apps: Vec<ScreenTimeApp> = items
         .iter()
-        .take(3)
+        .take(4)
         .map(|(name, seconds)| {
             let percentage = if total_seconds > 0 {
                 (*seconds as f32 / total_seconds as f32) * 100.0
@@ -1474,9 +1474,9 @@ fn get_screen_time() -> ScreenTimeData {
         })
         .collect();
 
-    let top3_sum: u64 = items.iter().take(3).map(|(_, s)| *s).sum();
-    if total_seconds > top3_sum {
-        let other_seconds = total_seconds - top3_sum;
+    let top4_sum: u64 = top_apps.iter().map(|app| app.seconds).sum();
+    if total_seconds > top4_sum {
+        let other_seconds = total_seconds - top4_sum;
         let percentage = (other_seconds as f32 / total_seconds as f32) * 100.0;
         top_apps.push(ScreenTimeApp {
             name: "Other".to_string(),

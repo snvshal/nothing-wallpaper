@@ -23,10 +23,11 @@ export interface ScreenTimeData {
 const MOCK_DATA: ScreenTimeData = {
   total_seconds: 4 * 3600 + 15 * 60,
   top_apps: [
-    { name: "VS Code", seconds: 2 * 3600 + 15 * 60, percentage: 55 },
-    { name: "Chrome", seconds: 1 * 3600 + 15 * 60, percentage: 30 },
+    { name: "VS Code", seconds: 2 * 3600, percentage: 47 },
+    { name: "Chrome", seconds: 1 * 3600 + 15 * 60, percentage: 29 },
     { name: "Spotify", seconds: 30 * 60, percentage: 12 },
-    { name: "Other", seconds: 15 * 60, percentage: 3 },
+    { name: "Terminal", seconds: 15 * 60, percentage: 6 },
+    { name: "Other", seconds: 15 * 60, percentage: 6 },
   ],
   history_days: [
     { day_offset: -9, seconds: 2 * 3600 + 10 * 60 },
@@ -191,9 +192,9 @@ export default function ScreentimeWidget() {
           {/* Today View App Rows (Aligned at Bottom) */}
           <div className="flex flex-col gap-1.5 overflow-hidden w-full mt-auto">
             {data.top_apps.length > 0 ? (
-              data.top_apps.slice(0, 4).map((app) => (
+              data.top_apps.slice(0, 5).map((app, index) => (
                 <div
-                  key={app.name}
+                  key={`${index}-${app.name}`}
                   className="flex items-center justify-between text-widget-subtitle leading-none"
                   title={`${app.name}: ${formatDuration(app.seconds)}`}
                 >
