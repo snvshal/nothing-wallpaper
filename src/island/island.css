@@ -578,3 +578,42 @@
   border-radius: calc(12px * var(--island-scale));
   letter-spacing: 0.08em;
 }
+
+.island-note {
+  width: 100%;
+  min-width: 0;
+}
+
+.island-note-input {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--theme-text-primary);
+  outline: none;
+  resize: none;
+  overflow-y: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.island-note-input::placeholder {
+  color: var(--theme-text-muted);
+  letter-spacing: 0.04em;
+}
+
+.island-note-input::-webkit-scrollbar {
+  width: calc(4px * var(--island-scale));
+}
+
+.island-note-input::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.island-note-input::-webkit-scrollbar-thumb {
+  background: var(--theme-border-widget);
+  border-radius: 9999px;
+}

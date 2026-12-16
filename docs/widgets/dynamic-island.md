@@ -33,7 +33,8 @@ An optional floating top-of-screen overlay (separate Tauri window) that shows a 
 
 - Home (body): current media (title/artist/cover) with previous/play-pause/next controls and seek slider, and quick actions (Wi-Fi, Bluetooth, mute, Settings).
 - Clipboard (body): text-only, in-memory clipboard history (up to 8 recent items), one-line truncated previews, click an item to copy it back.
-- Header (shared structure): centered dots on every page. Left shows page context (Home: time/date, Clipboard: page label). Right shows page context/actions (Home: weather/RAM/battery, Clipboard: Clear). Clipboard text changes are captured in memory via OS clipboard update notifications only while the island is enabled.
+- Note (body): persisted quick borderless text note (`islandNote` in settings store, 800-char limit with `count/800` indicator). Clicking into the note temporarily allows focus activation on the island window so typing works on Windows, then restores `WS_EX_NOACTIVATE` on blur/collapse.
+- Header (shared structure): centered dots on every page. Left shows page context (Home: time/date, Clipboard/Note: page label). Right shows page context/actions (Home: weather/RAM/battery, Clipboard: `count/8` + Clear, Note: `count/800` + Clear). Clipboard text changes are captured in memory via OS clipboard update notifications only while the island is enabled.
 
 ## How to add a new tab/page
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { loadSettings, type AppSettings } from "../settings/settings-store";
+import { getValue, loadSettings, setValue, type AppSettings } from "../settings/settings-store";
 import { DEFAULT_UNIT } from "../lib/placement";
 import { useTheme } from "../hooks/useTheme";
 import { fetchWeather, getWeatherEmoji, type WeatherData } from "../lib/weather";
@@ -51,6 +51,7 @@ interface BatteryInfo {
 const ISLAND_PAGES = [
   { id: "home", label: "Home" },
   { id: "clipboard", label: "Clipboard" },
+  { id: "note", label: "Note" },
 ] as const;
 
 type IslandPage = (typeof ISLAND_PAGES)[number]["id"];
@@ -132,6 +133,8 @@ function formatMediaTime(seconds: number) {
 }
 
 const MAX_CLIPBOARD_ITEMS = 8;
+const ISLAND_NOTE_KEY = "islandNote";
+const MAX_NOTE_LENGTH = 800;
 
 function normalizeClipboardText(text: string) {
   return text.replace(/\s+/g, " ").trim();
@@ -158,6 +161,7 @@ export default function IslandApp() {
   const [memoryPercent, setMemoryPercent] = useState<number>(42.0);
   const [clipboardItems, setClipboardItems] = useState<ClipboardEntry[]>([]);
   const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
+  const [noteText, setNoteText] = useState("");
   const [wifi, setWifi] = useState<WifiStatus>({
     enabled: true,
     connected: true,
@@ -189,6 +193,11 @@ export default function IslandApp() {
   const lastClipboardSeenRef = useRef<string>("");
   const copiedTimerRef = useRef<number | null>(null);
   const copyRequestIdRef = useRef(0);
+  const noteInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const noteSaveTimerRef = useRef<number | null>(null);
+  const noteLatestRef = useRef("");
+  const noteLoadedRef = useRef(false);
+  const noteDirtyRef = useRef(false);
   const swipeRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const suppressClickRef = useRef(false);
   const enabled = settings?.dynamicIsland ?? false;
@@ -219,6 +228,21 @@ export default function IslandApp() {
         windowStart: getNextDotWindowStart(prev.windowStart, nextIdx, ISLAND_PAGES.length),
       };
     });
+  }, []);
+
+  const setIslandFocusable = useCallback((focusable: boolean) => {
+    if (!isTauri) return;
+    void invoke("set_island_focusable", { focusable }).catch(() => {});
+  }, []);
+
+  const flushNoteSave = useCallback((value = noteLatestRef.current) => {
+    if (noteSaveTimerRef.current !== null) {
+      window.clearTimeout(noteSaveTimerRef.current);
+      noteSaveTimerRef.current = null;
+    }
+    if (!noteDirtyRef.current) return;
+    noteDirtyRef.current = false;
+    void setValue(ISLAND_NOTE_KEY, value).catch(() => {});
   }, []);
 
   const pushClipboardText = useCallback((text: string) => {
@@ -318,6 +342,19 @@ export default function IslandApp() {
   }, []);
 
   useEffect(() => {
+    getValue<string>(ISLAND_NOTE_KEY)
+      .then((saved) => {
+        if (!noteDirtyRef.current && typeof saved === "string") {
+          const clamped = saved.slice(0, MAX_NOTE_LENGTH);
+          noteLatestRef.current = clamped;
+          setNoteText(clamped);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        noteLoadedRef.current = true;
+      });
+
     loadSettings()
       .then((loaded) => {
         setSettings(loaded);
@@ -399,12 +436,30 @@ export default function IslandApp() {
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
       }
+      if (noteSaveTimerRef.current !== null) {
+        window.clearTimeout(noteSaveTimerRef.current);
+        noteSaveTimerRef.current = null;
+      }
+      if (noteDirtyRef.current) {
+        noteDirtyRef.current = false;
+        void setValue(ISLAND_NOTE_KEY, noteLatestRef.current).catch(() => {});
+      }
       unlistenSettings?.then((fn) => fn());
       unlistenHover?.then((fn) => fn());
       unlistenNextPage?.then((fn) => fn());
       unlistenClipboard?.then((fn) => fn());
     };
   }, [cyclePage, pushClipboardText, syncBounds]);
+
+  useEffect(() => {
+    if (!hovered || page !== "note") {
+      noteInputRef.current?.blur();
+      setIslandFocusable(false);
+      if (!hovered) {
+        flushNoteSave();
+      }
+    }
+  }, [hovered, page, setIslandFocusable, flushNoteSave]);
 
   useEffect(() => {
     if (!enabled || !hovered) return;
@@ -707,6 +762,31 @@ export default function IslandApp() {
     lastClipboardSeenRef.current = "";
   };
 
+  const handleNoteChange = (nextText: string) => {
+    const clamped = nextText.slice(0, MAX_NOTE_LENGTH);
+    noteLatestRef.current = clamped;
+    noteDirtyRef.current = true;
+    setNoteText(clamped);
+    if (noteSaveTimerRef.current !== null) {
+      window.clearTimeout(noteSaveTimerRef.current);
+    }
+    noteSaveTimerRef.current = window.setTimeout(() => {
+      noteSaveTimerRef.current = null;
+      if (noteLoadedRef.current) {
+        noteDirtyRef.current = false;
+        void setValue(ISLAND_NOTE_KEY, noteLatestRef.current).catch(() => {});
+      }
+    }, 250);
+  };
+
+  const handleClearNote = () => {
+    noteLatestRef.current = "";
+    noteDirtyRef.current = true;
+    setNoteText("");
+    flushNoteSave("");
+    noteInputRef.current?.focus();
+  };
+
   if (!enabled) return null;
 
   const hours = String(now.getHours() % 12 || 12).padStart(2, "0");
@@ -879,15 +959,41 @@ export default function IslandApp() {
                     <span>{battery.has_battery ? `${battery.percent}%` : "AC"}</span>
                   </div>
                 </div>
+              ) : page === "clipboard" ? (
+                <div className="flex items-center gap-2.5">
+                  <span className="font-dot text-widget-subtitle text-theme-muted tabular-nums tracking-wider leading-none">
+                    {clipboardItems.length}/{MAX_CLIPBOARD_ITEMS}
+                  </span>
+                  <button
+                    type="button"
+                    className="island-clipboard-clear font-dot text-widget-subtitle tracking-wider leading-none"
+                    onClick={handleClearClipboard}
+                    title="Clear clipboard history"
+                  >
+                    CLEAR
+                  </button>
+                </div>
               ) : (
-                <button
-                  type="button"
-                  className="island-clipboard-clear font-dot text-widget-subtitle tracking-wider leading-none"
-                  onClick={handleClearClipboard}
-                  title="Clear clipboard history"
-                >
-                  CLEAR
-                </button>
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`font-dot text-widget-subtitle tabular-nums tracking-wider leading-none ${
+                      noteText.length >= MAX_NOTE_LENGTH
+                        ? "text-nothing-widget-red"
+                        : "text-theme-muted"
+                    }`}
+                  >
+                    {noteText.length}/{MAX_NOTE_LENGTH}
+                  </span>
+                  <button
+                    type="button"
+                    className="island-clipboard-clear font-dot text-widget-subtitle tracking-wider leading-none"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={handleClearNote}
+                    title="Clear note"
+                  >
+                    CLEAR
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -1155,7 +1261,7 @@ export default function IslandApp() {
                   </button>
                 </div>
               </div>
-            ) : (
+            ) : page === "clipboard" ? (
               <div className="island-page-content island-clipboard">
                 <div className="island-clipboard-list">
                   {clipboardItems.length === 0 ? (
@@ -1184,6 +1290,25 @@ export default function IslandApp() {
                     })
                   )}
                 </div>
+              </div>
+            ) : (
+              <div className="island-page-content island-note">
+                <textarea
+                  ref={noteInputRef}
+                  value={noteText}
+                  maxLength={MAX_NOTE_LENGTH}
+                  onChange={(e) => handleNoteChange(e.target.value)}
+                  onPointerDown={() => setIslandFocusable(true)}
+                  onFocus={() => setIslandFocusable(true)}
+                  onBlur={() => {
+                    flushNoteSave();
+                    setIslandFocusable(false);
+                  }}
+                  placeholder="Write a note..."
+                  aria-label="Island note"
+                  spellCheck={false}
+                  className="island-note-input font-body text-widget-period leading-relaxed"
+                />
               </div>
             )}
           </div>

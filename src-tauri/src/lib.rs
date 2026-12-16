@@ -958,23 +958,41 @@ fn apply_island_layout(app: &tauri::AppHandle, layout: IslandLayout) {
 }
 
 #[cfg(target_os = "windows")]
+fn set_island_noactivate(win: &tauri::WebviewWindow, noactivate: bool) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, SetWindowLongW, GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    };
+
+    if let Ok(hwnd) = win.hwnd() {
+        let hwnd = HWND(hwnd.0);
+        unsafe {
+            let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE) | (WS_EX_TOOLWINDOW.0 as i32);
+            let next_style = if noactivate {
+                ex_style | (WS_EX_NOACTIVATE.0 as i32)
+            } else {
+                ex_style & !(WS_EX_NOACTIVATE.0 as i32)
+            };
+            SetWindowLongW(hwnd, GWL_EXSTYLE, next_style);
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
 fn apply_island_window_styles(win: &tauri::WebviewWindow) {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Dwm::{
         DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
-        GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+        SetWindowPos, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     };
 
+    set_island_noactivate(win, true);
     if let Ok(hwnd) = win.hwnd() {
         let hwnd = HWND(hwnd.0);
         let corner_pref = DWMWCP_DONOTROUND;
         unsafe {
-            let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE);
-            let next_style = ex_style | (WS_EX_TOOLWINDOW.0 as i32) | (WS_EX_NOACTIVATE.0 as i32);
-            SetWindowLongW(hwnd, GWL_EXSTYLE, next_style);
             let _ = DwmSetWindowAttribute(
                 hwnd,
                 DWMWA_WINDOW_CORNER_PREFERENCE,
@@ -1067,6 +1085,9 @@ fn start_island_hover_worker(app: tauri::AppHandle) -> std::sync::mpsc::Sender<b
                         }
                         Err(_) => {
                             mouse_hook::clear_island_collapse_pending();
+                            if let Some(win) = app.get_webview_window("island") {
+                                set_island_noactivate(&win, true);
+                            }
                             let _ = app.emit_to("island", "island-hover", false);
                             break;
                         }
@@ -1145,6 +1166,23 @@ fn set_island_size(app: tauri::AppHandle, unit: f64) {
     #[cfg(not(target_os = "windows"))]
     {
         let _ = (app, unit);
+    }
+}
+
+#[tauri::command]
+fn set_island_focusable(app: tauri::AppHandle, focusable: bool) {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(win) = app.get_webview_window("island") {
+            set_island_noactivate(&win, !focusable);
+            if focusable {
+                let _ = win.set_focus();
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, focusable);
     }
 }
 
@@ -2312,6 +2350,7 @@ pub fn run() {
             set_island_enabled,
             set_island_size,
             set_island_bounds,
+            set_island_focusable,
         ])
         .setup(|app| {
             let handle = app.handle();
