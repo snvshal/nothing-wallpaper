@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
+import { isTauri } from "../lib/tauri";
 import {
   clampToScreen,
   collidesWithAny,
@@ -11,7 +13,7 @@ import {
   rescalePositions,
   type Screen,
 } from "../lib/placement";
-import { loadSettings, saveSettings, type AppSettings } from "./settings-store";
+import { getDefaultSettings, loadSettings, saveSettings, type AppSettings } from "./settings-store";
 import { useTheme } from "../hooks/useTheme";
 import GridUnitPicker from "./GridUnitPicker";
 import TitleBar from "./TitleBar";
@@ -21,6 +23,7 @@ import WeatherSettings from "./WeatherSettings";
 import WidgetToggles from "./WidgetToggles";
 import LayoutMinimap from "./LayoutMinimap";
 import StartupSettings from "./StartupSettings";
+import DynamicIslandSettings from "./DynamicIslandSettings";
 import UpdateSettings from "./UpdateSettings";
 
 const WIDGET_IDS = [
@@ -54,7 +57,7 @@ export default function SettingsApp() {
   useEffect(() => {
     loadSettings()
       .then(setSettings)
-      .catch(() => setSettings(null));
+      .catch(() => setSettings(getDefaultSettings()));
   }, []);
 
   useEffect(() => {
@@ -66,6 +69,7 @@ export default function SettingsApp() {
   }, [settings?.surfaceStyle, settings?.glassOpacity]);
 
   useEffect(() => {
+    if (!isTauri) return;
     emitTo("main", "request-screen", null).catch(() => {});
     const unlisten = listen<Screen>("screen-info", (event) => setScreen(event.payload));
     return () => {
@@ -74,6 +78,7 @@ export default function SettingsApp() {
   }, []);
 
   useEffect(() => {
+    if (!isTauri) return;
     const unlisten = listen<AppSettings>("settings-changed", (event) => {
       const local = settingsRef.current;
       if (local && JSON.stringify(event.payload) === JSON.stringify(local)) return;
@@ -137,6 +142,13 @@ export default function SettingsApp() {
     });
   };
 
+  const toggleDynamicIsland = async (dynamicIsland: boolean) => {
+    await update({ dynamicIsland });
+    if (isTauri) {
+      invoke("set_island_enabled", { enabled: dynamicIsland, unit }).catch(() => {});
+    }
+  };
+
   return (
     <div className="settings-shell">
       <TitleBar />
@@ -176,6 +188,8 @@ export default function SettingsApp() {
             noSpaceIds={layout.skipped}
             onChange={(positions) => update({ positions })}
           />
+
+          <DynamicIslandSettings enabled={settings.dynamicIsland} onToggle={toggleDynamicIsland} />
 
           <StartupSettings />
 

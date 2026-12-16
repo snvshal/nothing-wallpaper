@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicI32, AtomicIsize, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use serde::Serialize;
@@ -7,6 +7,9 @@ use windows::core::w;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+};
 use windows::Win32::UI::Input::{
     GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER,
     RIDEV_INPUTSINK, RID_INPUT,
@@ -57,8 +60,107 @@ static MOUSE_ACCELERATION: AtomicI32 = AtomicI32::new(0);
 /// App handle used to stream drag coordinates to the UI as they happen.
 static EMITTER: OnceLock<tauri::AppHandle> = OnceLock::new();
 
+static ISLAND_ENABLED: AtomicBool = AtomicBool::new(false);
+static ISLAND_HOVERED: AtomicBool = AtomicBool::new(false);
+static ISLAND_COLLAPSE_PENDING: AtomicBool = AtomicBool::new(false);
+/// Dynamic Island hit rects in physical screen pixels: [left, top, right, bottom].
+static ISLAND_COLLAPSED_RECT: [AtomicI32; 4] = [
+    AtomicI32::new(0),
+    AtomicI32::new(0),
+    AtomicI32::new(0),
+    AtomicI32::new(0),
+];
+static ISLAND_EXPANDED_RECT: [AtomicI32; 4] = [
+    AtomicI32::new(0),
+    AtomicI32::new(0),
+    AtomicI32::new(0),
+    AtomicI32::new(0),
+];
+static ISLAND_TX: Mutex<Option<std::sync::mpsc::Sender<bool>>> = Mutex::new(None);
+
 pub fn set_emitter(handle: tauri::AppHandle) {
     let _ = EMITTER.set(handle);
+}
+
+pub fn set_island_sender(tx: std::sync::mpsc::Sender<bool>) {
+    if let Ok(mut slot) = ISLAND_TX.lock() {
+        *slot = Some(tx);
+    }
+}
+
+pub fn set_island_enabled(enabled: bool) {
+    ISLAND_ENABLED.store(enabled, Ordering::SeqCst);
+    if !enabled {
+        ISLAND_HOVERED.store(false, Ordering::SeqCst);
+        ISLAND_COLLAPSE_PENDING.store(false, Ordering::SeqCst);
+    }
+}
+
+pub fn clear_island_collapse_pending() {
+    if !ISLAND_HOVERED.load(Ordering::SeqCst) {
+        ISLAND_COLLAPSE_PENDING.store(false, Ordering::SeqCst);
+    }
+}
+
+pub fn set_island_rects(collapsed: [i32; 4], expanded: [i32; 4]) {
+    for (slot, val) in ISLAND_COLLAPSED_RECT.iter().zip(collapsed) {
+        slot.store(val, Ordering::Relaxed);
+    }
+    for (slot, val) in ISLAND_EXPANDED_RECT.iter().zip(expanded) {
+        slot.store(val, Ordering::Relaxed);
+    }
+}
+
+fn point_in_atomic_rect(pt: POINT, rect: &[AtomicI32; 4]) -> bool {
+    let l = rect[0].load(Ordering::Relaxed);
+    let t = rect[1].load(Ordering::Relaxed);
+    let r = rect[2].load(Ordering::Relaxed);
+    let b = rect[3].load(Ordering::Relaxed);
+    r > l && b > t && pt.x >= l && pt.x < r && pt.y >= t && pt.y < b
+}
+
+fn any_mouse_button_down() -> bool {
+    unsafe {
+        (GetAsyncKeyState(i32::from(VK_LBUTTON.0)) as u16 & 0x8000) != 0
+            || (GetAsyncKeyState(i32::from(VK_RBUTTON.0)) as u16 & 0x8000) != 0
+            || (GetAsyncKeyState(i32::from(VK_MBUTTON.0)) as u16 & 0x8000) != 0
+    }
+}
+
+fn send_island_hover(hovered: bool) {
+    let tx = ISLAND_TX.lock().ok().and_then(|slot| slot.clone());
+    if let Some(tx) = tx {
+        let _ = tx.send(hovered);
+    }
+}
+
+fn update_island_hover(screen_pt: POINT) {
+    if !ISLAND_ENABLED.load(Ordering::Relaxed) {
+        return;
+    }
+    if !ISLAND_HOVERED.load(Ordering::SeqCst) {
+        let in_collapsed = point_in_atomic_rect(screen_pt, &ISLAND_COLLAPSED_RECT);
+        let in_expanded = point_in_atomic_rect(screen_pt, &ISLAND_EXPANDED_RECT);
+        let can_reenter =
+            in_collapsed || (ISLAND_COLLAPSE_PENDING.load(Ordering::SeqCst) && in_expanded);
+        if can_reenter
+            && !any_mouse_button_down()
+            && ISLAND_HOVERED
+                .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+                .is_ok()
+        {
+            ISLAND_COLLAPSE_PENDING.store(false, Ordering::SeqCst);
+            send_island_hover(true);
+        }
+    } else if !point_in_atomic_rect(screen_pt, &ISLAND_EXPANDED_RECT)
+        && !any_mouse_button_down()
+        && ISLAND_HOVERED
+            .compare_exchange(true, false, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    {
+        ISLAND_COLLAPSE_PENDING.store(true, Ordering::SeqCst);
+        send_island_hover(false);
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -79,6 +181,8 @@ static RAW_PREV_ABS_Y: AtomicI32 = AtomicI32::new(i32::MIN);
 
 const WM_LBUTTONDOWN: u32 = 0x0201;
 const WM_LBUTTONUP: u32 = 0x0202;
+const WM_RBUTTONUP: u32 = 0x0205;
+const WM_MBUTTONUP: u32 = 0x0208;
 const MK_LBUTTON: usize = 0x0001;
 const DRAG_THRESHOLD_SQ: i32 = 36;
 const POINTER_UNITS: i32 = 100;
@@ -545,6 +649,14 @@ unsafe extern "system" fn mouse_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM)
         if let Some(&info) = (lparam.0 as *const MSLLHOOKSTRUCT).as_ref() {
             let screen_pt = info.pt;
             let msg = wparam.0 as u32;
+
+            let is_button_up = msg == WM_LBUTTONUP || msg == WM_RBUTTONUP || msg == WM_MBUTTONUP;
+            if msg == WM_MOUSEMOVE
+                || ((msg == WM_LBUTTONDOWN || is_button_up)
+                    && ISLAND_HOVERED.load(Ordering::Relaxed))
+            {
+                update_island_hover(screen_pt);
+            }
 
             // Widgets are only interactive while the desktop shell is the
             // active surface and no top-level window sits between cursor and desktop.

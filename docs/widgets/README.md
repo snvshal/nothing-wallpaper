@@ -38,3 +38,9 @@ All widgets are wrapped in `DraggableWidget` which provides:
 | Screen Time  | [screentime.md](screentime.md)     | Live active app usage tracker   |
 | Sand Timer   | [countdown.md](countdown.md)       | Live 1-minute digital sandglass |
 | Year         | [year.md](year.md)                 | Year-in-dots progress tracker   |
+
+## Overlays
+
+| Overlay        | File                                   | Description                                     |
+| -------------- | -------------------------------------- | ----------------------------------------------- |
+| Dynamic Island | [dynamic-island.md](dynamic-island.md) | Top-center floating overlay (not a grid widget) |

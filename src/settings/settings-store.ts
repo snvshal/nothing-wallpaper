@@ -18,6 +18,7 @@ export interface AppSettings {
   glassOpacity: number;
   weatherCity: string;
   tempUnit: TempUnit;
+  dynamicIsland: boolean;
 }
 
 const DEFAULTS: AppSettings = {
@@ -45,6 +46,7 @@ const DEFAULTS: AppSettings = {
   glassOpacity: 35,
   weatherCity: "",
   tempUnit: "celsius",
+  dynamicIsland: false,
 };
 
 const tauriStore = isTauri
@@ -103,6 +105,14 @@ export async function ensureDefaultAutostart(): Promise<boolean> {
   }
 }
 
+export function getDefaultSettings(): AppSettings {
+  return {
+    ...DEFAULTS,
+    widgets: { ...DEFAULTS.widgets },
+    positions: {},
+  };
+}
+
 export async function loadSettings(): Promise<AppSettings> {
   const wallpaper = (await getValue<string>("wallpaper")) ?? DEFAULTS.wallpaper;
   const storedWidgets = await getValue<Record<string, boolean>>("widgets");
@@ -130,6 +140,9 @@ export async function loadSettings(): Promise<AppSettings> {
     storedTempUnit === "celsius" || storedTempUnit === "fahrenheit"
       ? storedTempUnit
       : DEFAULTS.tempUnit;
+  const storedDynamicIsland = await getValue<boolean>("dynamicIsland");
+  const dynamicIsland =
+    typeof storedDynamicIsland === "boolean" ? storedDynamicIsland : DEFAULTS.dynamicIsland;
   return {
     wallpaper,
     widgets,
@@ -140,6 +153,7 @@ export async function loadSettings(): Promise<AppSettings> {
     glassOpacity,
     weatherCity,
     tempUnit,
+    dynamicIsland,
   };
 }
 
@@ -153,5 +167,6 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   await setValue("glassOpacity", settings.glassOpacity);
   await setValue("weatherCity", settings.weatherCity);
   await setValue("tempUnit", settings.tempUnit);
+  await setValue("dynamicIsland", settings.dynamicIsland);
   if (isTauri) await emit("settings-changed", settings);
 }

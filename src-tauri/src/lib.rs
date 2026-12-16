@@ -848,8 +848,328 @@ fn open_settings(app: &tauri::AppHandle) {
 }
 
 #[tauri::command]
-fn open_settings_window(app: tauri::AppHandle) {
-    open_settings(&app);
+async fn open_settings_window(app: tauri::AppHandle) {
+    // Spawn off the WebView2 IPC callback so WebviewWindowBuilder::build()
+    // cannot deadlock or stall WebView2 initialization on Windows.
+    std::thread::spawn(move || {
+        open_settings(&app);
+    });
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_BASE_UNIT: f64 = 16.0;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_MIN_SCALE: f64 = 0.75;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_MAX_SCALE: f64 = 1.35;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_BASE_WIN_W: f64 = 640.0;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_BASE_WIN_H: f64 = 320.0;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_BASE_COLLAPSED_W: f64 = 156.0;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_BASE_COLLAPSED_H: f64 = 22.0;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_BASE_EXPANDED_W: f64 = 504.0;
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+const ISLAND_BASE_EXPANDED_H: f64 = 210.0;
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[derive(Clone, Copy)]
+struct IslandLayout {
+    scale: f64,
+    win_w: f64,
+    win_h: f64,
+    collapsed_w: f64,
+    collapsed_h: f64,
+    expanded_w: f64,
+    expanded_h: f64,
+}
+
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn island_layout(unit: f64, monitor_width_logical: Option<f64>) -> IslandLayout {
+    let safe_unit = if unit.is_finite() && unit > 0.0 {
+        unit
+    } else {
+        ISLAND_BASE_UNIT
+    };
+    let mut scale = (safe_unit / ISLAND_BASE_UNIT).clamp(ISLAND_MIN_SCALE, ISLAND_MAX_SCALE);
+    if let Some(width) = monitor_width_logical {
+        if width.is_finite() && width > 0.0 {
+            let max_width = (width - 32.0).max(280.0);
+            let width_scale = max_width / ISLAND_BASE_EXPANDED_W;
+            scale = scale.min(width_scale.max(0.5));
+        }
+    }
+    IslandLayout {
+        scale,
+        win_w: ISLAND_BASE_WIN_W * scale,
+        win_h: ISLAND_BASE_WIN_H * scale,
+        collapsed_w: ISLAND_BASE_COLLAPSED_W * scale,
+        collapsed_h: ISLAND_BASE_COLLAPSED_H * scale,
+        expanded_w: ISLAND_BASE_EXPANDED_W * scale,
+        expanded_h: ISLAND_BASE_EXPANDED_H * scale,
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn compute_island_origin(app: &tauri::AppHandle, layout: IslandLayout) -> (i32, i32, f64) {
+    if let Ok(Some(monitor)) = app.primary_monitor() {
+        let pos = monitor.position();
+        let size = monitor.size();
+        let scale = monitor.scale_factor();
+        let phys_w = (layout.win_w * scale).round() as i32;
+        let x = pos.x + ((size.width as i32 - phys_w) / 2);
+        let y = pos.y;
+        return (x, y, scale);
+    }
+    (730, 0, 1.0)
+}
+
+#[cfg(target_os = "windows")]
+fn update_default_island_rects(win_x: i32, win_y: i32, scale: f64, layout: IslandLayout) {
+    let top_pad = (4.0 * layout.scale * scale).round() as i32;
+    let cx = win_x + (((layout.win_w - layout.collapsed_w) / 2.0) * scale).round() as i32;
+    let cy = win_y - top_pad;
+    let cw = (layout.collapsed_w * scale).round() as i32;
+    let ch = (layout.collapsed_h * scale).round() as i32 + top_pad;
+
+    let ex = win_x + (((layout.win_w - layout.expanded_w) / 2.0) * scale).round() as i32;
+    let ey = win_y - top_pad;
+    let ew = (layout.expanded_w * scale).round() as i32;
+    let eh = (layout.expanded_h * scale).round() as i32 + top_pad;
+
+    mouse_hook::set_island_rects([cx, cy, cx + cw, cy + ch], [ex, ey, ex + ew, ey + eh]);
+}
+
+#[cfg(target_os = "windows")]
+fn apply_island_layout(app: &tauri::AppHandle, layout: IslandLayout) {
+    if let Some(win) = app.get_webview_window("island") {
+        let (x, y, scale) = compute_island_origin(app, layout);
+        let _ = win.set_size(tauri::PhysicalSize::new(
+            (layout.win_w * scale).round() as u32,
+            (layout.win_h * scale).round() as u32,
+        ));
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+        update_default_island_rects(x, y, scale, layout);
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn apply_island_window_styles(win: &tauri::WebviewWindow) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::Graphics::Dwm::{
+        DwmSetWindowAttribute, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_EXSTYLE, HWND_TOPMOST, SWP_NOACTIVATE,
+        SWP_NOMOVE, SWP_NOSIZE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    };
+
+    if let Ok(hwnd) = win.hwnd() {
+        let hwnd = HWND(hwnd.0);
+        let corner_pref = DWMWCP_DONOTROUND;
+        unsafe {
+            let ex_style = GetWindowLongW(hwnd, GWL_EXSTYLE);
+            let next_style = ex_style | (WS_EX_TOOLWINDOW.0 as i32) | (WS_EX_NOACTIVATE.0 as i32);
+            SetWindowLongW(hwnd, GWL_EXSTYLE, next_style);
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &corner_pref as *const _ as *const core::ffi::c_void,
+                std::mem::size_of_val(&corner_pref) as u32,
+            );
+            let _ = SetWindowPos(
+                hwnd,
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE,
+            );
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn create_island_window(app: &tauri::AppHandle) {
+    if app.get_webview_window("island").is_some() {
+        return;
+    }
+    let layout = island_layout(ISLAND_BASE_UNIT, None);
+    let (x, y, scale) = compute_island_origin(app, layout);
+    let built = tauri::WebviewWindowBuilder::new(
+        app,
+        "island",
+        tauri::WebviewUrl::App("island.html".into()),
+    )
+    .title("XN Dynamic Island")
+    .inner_size(layout.win_w, layout.win_h)
+    .position(x as f64 / scale, y as f64 / scale)
+    .decorations(false)
+    .transparent(true)
+    .always_on_top(true)
+    .skip_taskbar(true)
+    .resizable(false)
+    .maximizable(false)
+    .minimizable(false)
+    .shadow(false)
+    .visible(false)
+    .focused(false)
+    .additional_browser_args(
+        "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,ElasticOverscroll,OverscrollHistoryNavigation,msExperimentalScrolling",
+    )
+    .build();
+
+    if let Ok(win) = built {
+        let _ = win.set_size(tauri::PhysicalSize::new(
+            (layout.win_w * scale).round() as u32,
+            (layout.win_h * scale).round() as u32,
+        ));
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+        let _ = win.set_ignore_cursor_events(true);
+        apply_island_window_styles(&win);
+        update_default_island_rects(x, y, scale, layout);
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn start_island_hover_worker(app: tauri::AppHandle) -> std::sync::mpsc::Sender<bool> {
+    use tauri::Emitter;
+    let (tx, rx) = std::sync::mpsc::channel::<bool>();
+    std::thread::Builder::new()
+        .name("island_hover_worker".into())
+        .spawn(move || {
+            while let Ok(mut hovered) = rx.recv() {
+                loop {
+                    while let Ok(next) = rx.try_recv() {
+                        hovered = next;
+                    }
+                    if hovered {
+                        if let Some(win) = app.get_webview_window("island") {
+                            let _ = win.set_ignore_cursor_events(false);
+                        }
+                        let _ = app.emit_to("island", "island-hover", true);
+                        break;
+                    }
+
+                    if let Some(win) = app.get_webview_window("island") {
+                        let _ = win.set_ignore_cursor_events(true);
+                    }
+                    match rx.recv_timeout(std::time::Duration::from_millis(90)) {
+                        Ok(next) => {
+                            hovered = next;
+                            // `true` cancels collapse; `false` restarts the grace window.
+                            continue;
+                        }
+                        Err(_) => {
+                            mouse_hook::clear_island_collapse_pending();
+                            let _ = app.emit_to("island", "island-hover", false);
+                            break;
+                        }
+                    }
+                }
+            }
+        })
+        .expect("failed to spawn island hover worker");
+    tx
+}
+
+#[derive(serde::Deserialize)]
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+struct IslandBoundsRect {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+#[tauri::command]
+fn set_island_enabled(app: tauri::AppHandle, enabled: bool, unit: Option<f64>) {
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::Emitter;
+        mouse_hook::set_island_enabled(enabled);
+        if let Some(win) = app.get_webview_window("island") {
+            let _ = win.set_ignore_cursor_events(true);
+            if enabled {
+                let monitor_width = app.primary_monitor().ok().flatten().map(|m| {
+                    let size = m.size();
+                    let scale = m.scale_factor().max(0.1);
+                    size.width as f64 / scale
+                });
+                let layout = island_layout(unit.unwrap_or(ISLAND_BASE_UNIT), monitor_width);
+                let (x, y, scale) = compute_island_origin(&app, layout);
+                let _ = win.set_size(tauri::PhysicalSize::new(
+                    (layout.win_w * scale).round() as u32,
+                    (layout.win_h * scale).round() as u32,
+                ));
+                let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+                update_default_island_rects(x, y, scale, layout);
+                apply_island_window_styles(&win);
+                let _ = win.show();
+            } else {
+                let _ = app.emit_to("island", "island-hover", false);
+                let _ = win.hide();
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, enabled, unit);
+    }
+}
+
+#[tauri::command]
+fn set_island_size(app: tauri::AppHandle, unit: f64) {
+    #[cfg(target_os = "windows")]
+    {
+        let monitor_width = app.primary_monitor().ok().flatten().map(|m| {
+            let size = m.size();
+            let scale = m.scale_factor().max(0.1);
+            size.width as f64 / scale
+        });
+        let layout = island_layout(unit, monitor_width);
+        apply_island_layout(&app, layout);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, unit);
+    }
+}
+
+#[tauri::command]
+fn set_island_bounds(
+    app: tauri::AppHandle,
+    collapsed: IslandBoundsRect,
+    expanded: IslandBoundsRect,
+) {
+    #[cfg(target_os = "windows")]
+    {
+        if let Some(win) = app.get_webview_window("island") {
+            if let Ok(origin) = win.outer_position() {
+                let c = [
+                    origin.x + collapsed.x.round() as i32,
+                    origin.y + collapsed.y.round() as i32,
+                    origin.x + (collapsed.x + collapsed.w).round() as i32,
+                    origin.y + (collapsed.y + collapsed.h).round() as i32,
+                ];
+                let e = [
+                    origin.x + expanded.x.round() as i32,
+                    origin.y + expanded.y.round() as i32,
+                    origin.x + (expanded.x + expanded.w).round() as i32,
+                    origin.y + (expanded.y + expanded.h).round() as i32,
+                ];
+                mouse_hook::set_island_rects(c, e);
+            }
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, collapsed, expanded);
+    }
 }
 
 #[derive(serde::Deserialize)]
@@ -1513,6 +1833,55 @@ fn get_screen_time() -> ScreenTimeData {
     }
 }
 
+#[derive(Serialize)]
+struct BatteryInfo {
+    has_battery: bool,
+    percent: u8,
+    charging: bool,
+    ac_online: bool,
+}
+
+#[tauri::command]
+fn get_battery_status() -> BatteryInfo {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+
+        let mut status = SYSTEM_POWER_STATUS::default();
+        if unsafe { GetSystemPowerStatus(&mut status) }.is_ok() {
+            let no_battery = (status.BatteryFlag & 128) != 0 || status.BatteryLifePercent == 255;
+            let ac_online = status.ACLineStatus == 1;
+            let charging = (status.BatteryFlag & 8) != 0;
+            let percent = if no_battery {
+                100
+            } else {
+                status.BatteryLifePercent.min(100)
+            };
+            return BatteryInfo {
+                has_battery: !no_battery,
+                percent,
+                charging,
+                ac_online,
+            };
+        }
+        BatteryInfo {
+            has_battery: false,
+            percent: 100,
+            charging: false,
+            ac_online: true,
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        BatteryInfo {
+            has_battery: true,
+            percent: 84,
+            charging: true,
+            ac_online: true,
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -1547,6 +1916,10 @@ pub fn run() {
             previous_media_track,
             seek_media,
             get_screen_time,
+            get_battery_status,
+            set_island_enabled,
+            set_island_size,
+            set_island_bounds,
         ])
         .setup(|app| {
             let handle = app.handle();
@@ -1559,6 +1932,9 @@ pub fn run() {
                 let window = app.get_webview_window("main").unwrap();
                 let hwnd = window.hwnd().unwrap();
                 mouse_hook::set_emitter(app.handle().clone());
+                let island_tx = start_island_hover_worker(app.handle().clone());
+                mouse_hook::set_island_sender(island_tx);
+                create_island_window(app.handle());
                 mouse_hook::install(hwnd.0 as isize);
                 start_media_monitor();
                 start_screentime_tracker();
