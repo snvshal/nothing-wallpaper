@@ -6,7 +6,7 @@ An optional floating top-of-screen overlay (separate Tauri window) that shows a 
 
 - Disabled by default (`dynamicIsland: false` in settings defaults).
 - When enabled, a transparent always-on-top island window is shown at the top-center of the primary monitor.
-- Collapsed state: thin pill (or compact playing capsule when media is playing).
+- Collapsed state: thin pill (or compact playing capsule when media is playing and Live Audio Capsule is enabled in Settings; `dynamicIslandLiveAudio: true` by default). When Live Audio Capsule is disabled and audio is playing, the resting top line indicator highlights in Widget Red.
 - Hovering the collapsed hit area expands the island; leaving the expanded hit area collapses it.
 - Hover enter/exit is ignored while mouse buttons are held to avoid collapsing during interaction.
 

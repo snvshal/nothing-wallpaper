@@ -18,6 +18,7 @@ import { useTheme } from "../hooks/useTheme";
 import GridUnitPicker from "./GridUnitPicker";
 import TitleBar from "./TitleBar";
 import ThemePicker from "./ThemePicker";
+import SurfacePicker from "./SurfacePicker";
 import WallpaperPicker from "./WallpaperPicker";
 import WeatherSettings from "./WeatherSettings";
 import WidgetToggles from "./WidgetToggles";
@@ -154,19 +155,19 @@ export default function SettingsApp() {
       <TitleBar />
       <div className="settings-body">
         <div className="settings-container">
-          <ThemePicker
-            theme={settings.theme}
-            surfaceStyle={settings.surfaceStyle}
-            glassOpacity={settings.glassOpacity ?? 35}
-            onSelectTheme={(theme) => update({ theme })}
-            onSelectSurface={(surfaceStyle) => update({ surfaceStyle })}
-            onChangeGlassOpacity={(glassOpacity) => update({ glassOpacity })}
-          />
+          <ThemePicker theme={settings.theme} onSelectTheme={(theme) => update({ theme })} />
 
           <WallpaperPicker
             selected={settings.wallpaper}
             activeTheme={activeTheme}
             onSelect={(wallpaper) => update({ wallpaper })}
+          />
+
+          <SurfacePicker
+            surfaceStyle={settings.surfaceStyle}
+            glassOpacity={settings.glassOpacity ?? 35}
+            onSelectSurface={(surfaceStyle) => update({ surfaceStyle })}
+            onChangeGlassOpacity={(glassOpacity) => update({ glassOpacity })}
           />
 
           <WeatherSettings
@@ -189,7 +190,12 @@ export default function SettingsApp() {
             onChange={(positions) => update({ positions })}
           />
 
-          <DynamicIslandSettings enabled={settings.dynamicIsland} onToggle={toggleDynamicIsland} />
+          <DynamicIslandSettings
+            enabled={settings.dynamicIsland}
+            liveAudio={settings.dynamicIslandLiveAudio ?? true}
+            onToggle={toggleDynamicIsland}
+            onToggleLiveAudio={(dynamicIslandLiveAudio) => update({ dynamicIslandLiveAudio })}
+          />
 
           <StartupSettings />
 

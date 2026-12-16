@@ -192,6 +192,8 @@ export default function IslandApp() {
   const swipeRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const suppressClickRef = useRef(false);
   const enabled = settings?.dynamicIsland ?? false;
+  const liveAudioEnabled = settings?.dynamicIslandLiveAudio ?? true;
+  const showPlayingCapsule = liveAudioEnabled && media.is_playing;
   const unit = settings?.unit ?? DEFAULT_UNIT;
   const activePageIndex = Math.max(
     0,
@@ -273,8 +275,8 @@ export default function IslandApp() {
   }, [hovered]);
 
   useEffect(() => {
-    mediaRef.current = media.is_playing;
-  }, [media.is_playing]);
+    mediaRef.current = showPlayingCapsule;
+  }, [showPlayingCapsule]);
 
   useTheme(settings?.theme ?? "dark");
 
@@ -327,7 +329,7 @@ export default function IslandApp() {
           })
             .then(() => {
               if (loaded.dynamicIsland) {
-                syncBounds(nextUnit, mediaRef.current);
+                syncBounds(nextUnit, (loaded.dynamicIslandLiveAudio ?? true) && mediaRef.current);
               }
             })
             .catch(() => {});
@@ -419,7 +421,7 @@ export default function IslandApp() {
   // Sync exact physical-pixel hit regions with the Rust mouse hook whenever scale or idle shape changes.
   useEffect(() => {
     if (!isTauri || !enabled) return;
-    const handleSync = () => syncBounds(unit, media.is_playing);
+    const handleSync = () => syncBounds(unit, showPlayingCapsule);
 
     handleSync();
     window.addEventListener("resize", handleSync);
@@ -429,7 +431,7 @@ export default function IslandApp() {
       window.removeEventListener("resize", handleSync);
       mq.removeEventListener("change", handleSync);
     };
-  }, [enabled, media.is_playing, unit, syncBounds]);
+  }, [enabled, showPlayingCapsule, unit, syncBounds]);
 
   // Clock tick
   useEffect(() => {
@@ -734,7 +736,7 @@ export default function IslandApp() {
     <div className="island-stage">
       <div
         className={`island-pill bg-widget-surface text-theme-primary select-none ${
-          media.is_playing ? "playing" : ""
+          showPlayingCapsule ? "playing" : ""
         } ${hovered ? "expanded" : ""}`}
         onMouseEnter={() => {
           if (!isTauri) setHovered(true);
@@ -743,11 +745,13 @@ export default function IslandApp() {
           if (!isTauri) setHovered(false);
         }}
       >
-        {/* Resting Top Line Handle (shown when no audio is playing) */}
+        {/* Resting Top Line Handle (shown when collapsed without playing capsule) */}
         <div className="island-line-handle" aria-hidden="true">
           <span
             className={`island-line-indicator ${
-              audio.muted ? "bg-nothing-widget-red" : "bg-theme-primary opacity-60"
+              audio.muted || (!liveAudioEnabled && media.is_playing)
+                ? "bg-nothing-widget-red"
+                : "bg-theme-primary opacity-60"
             }`}
           />
         </div>
