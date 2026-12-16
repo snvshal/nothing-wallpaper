@@ -637,6 +637,11 @@
   letter-spacing: 0.04em;
 }
 
+.island-note-input::selection {
+  background-color: var(--color-nothing-widget-red);
+  color: var(--color-nothing-white);
+}
+
 .island-note-input::-webkit-scrollbar {
   width: calc(4px * var(--island-scale));
 }
