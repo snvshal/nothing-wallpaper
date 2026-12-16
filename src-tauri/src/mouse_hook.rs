@@ -8,7 +8,8 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_LBUTTON, VK_MBUTTON, VK_RBUTTON,
+    GetAsyncKeyState, VK_CONTROL, VK_LBUTTON, VK_LWIN, VK_MBUTTON, VK_MENU, VK_RBUTTON, VK_RWIN,
+    VK_SHIFT, VK_TAB,
 };
 use windows::Win32::UI::Input::{
     GetRawInputData, RegisterRawInputDevices, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER,
@@ -18,6 +19,9 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 static WEBVIEW_HWND: AtomicIsize = AtomicIsize::new(0);
 static HOOK_HANDLE: AtomicIsize = AtomicIsize::new(0);
+static KB_HOOK_HANDLE: AtomicIsize = AtomicIsize::new(0);
+static ISLAND_TAB_DOWN: AtomicBool = AtomicBool::new(false);
+static ISLAND_TAB_SWALLOWED: AtomicBool = AtomicBool::new(false);
 
 /// Widget regions in webview-client physical pixels, parallel to WIDGET_IDS.
 static WIDGET_RECTS: Mutex<Vec<[i32; 4]>> = Mutex::new(Vec::new());
@@ -356,6 +360,9 @@ pub fn install(hwnd: isize) {
         if let Ok(hook) = SetWindowsHookExW(WH_MOUSE_LL, Some(mouse_proc), None, 0) {
             HOOK_HANDLE.store(hook.0 as isize, Ordering::Relaxed);
         }
+        if let Ok(kb_hook) = SetWindowsHookExW(WH_KEYBOARD_LL, Some(keyboard_proc), None, 0) {
+            KB_HOOK_HANDLE.store(kb_hook.0 as isize, Ordering::Relaxed);
+        }
     }
 
     // Raw-input sink: streams true cursor motion while a press/drag is
@@ -630,6 +637,50 @@ pub fn uninstall() {
             let _ = UnhookWindowsHookEx(HHOOK(h as *mut _));
         }
     }
+    let kb = KB_HOOK_HANDLE.swap(0, Ordering::Relaxed);
+    if kb != 0 {
+        unsafe {
+            let _ = UnhookWindowsHookEx(HHOOK(kb as *mut _));
+        }
+    }
+}
+
+fn is_vk_down(vk: windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY) -> bool {
+    unsafe { (GetAsyncKeyState(i32::from(vk.0)) as u16 & 0x8000) != 0 }
+}
+
+unsafe extern "system" fn keyboard_proc(ncode: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if ncode >= 0 {
+        if let Some(&info) = (lparam.0 as *const KBDLLHOOKSTRUCT).as_ref() {
+            if info.vkCode == u32::from(VK_TAB.0) {
+                let msg = wparam.0 as u32;
+                if msg == WM_KEYUP || msg == WM_SYSKEYUP {
+                    ISLAND_TAB_DOWN.store(false, Ordering::SeqCst);
+                    if ISLAND_TAB_SWALLOWED.swap(false, Ordering::SeqCst) {
+                        return LRESULT(1);
+                    }
+                } else if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
+                    && ISLAND_ENABLED.load(Ordering::Relaxed)
+                    && ISLAND_HOVERED.load(Ordering::SeqCst)
+                {
+                    let shift_down = is_vk_down(VK_SHIFT);
+                    let ctrl_down = is_vk_down(VK_CONTROL);
+                    let alt_down = is_vk_down(VK_MENU);
+                    let win_down = is_vk_down(VK_LWIN) || is_vk_down(VK_RWIN);
+                    if shift_down && !ctrl_down && !alt_down && !win_down {
+                        if !ISLAND_TAB_DOWN.swap(true, Ordering::SeqCst) {
+                            if let Some(app) = EMITTER.get() {
+                                let _ = app.emit_to("island", "island-next-page", ());
+                            }
+                        }
+                        ISLAND_TAB_SWALLOWED.store(true, Ordering::SeqCst);
+                        return LRESULT(1);
+                    }
+                }
+            }
+        }
+    }
+    CallNextHookEx(None, ncode, wparam, lparam)
 }
 
 unsafe fn forward_event(screen_pt: POINT, msg: u32, wparam: WPARAM) {

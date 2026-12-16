@@ -2,8 +2,8 @@
 mod mouse_hook;
 
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 use sysinfo::{Networks, System};
 use tauri::Manager;
@@ -930,14 +930,15 @@ fn compute_island_origin(app: &tauri::AppHandle, layout: IslandLayout) -> (i32, 
 #[cfg(target_os = "windows")]
 fn update_default_island_rects(win_x: i32, win_y: i32, scale: f64, layout: IslandLayout) {
     let top_pad = (4.0 * layout.scale * scale).round() as i32;
+    let side_pad = (4.0 * layout.scale * scale).round() as i32;
     let cx = win_x + (((layout.win_w - layout.collapsed_w) / 2.0) * scale).round() as i32;
     let cy = win_y - top_pad;
     let cw = (layout.collapsed_w * scale).round() as i32;
     let ch = (layout.collapsed_h * scale).round() as i32 + top_pad;
 
-    let ex = win_x + (((layout.win_w - layout.expanded_w) / 2.0) * scale).round() as i32;
+    let ex = win_x + (((layout.win_w - layout.expanded_w) / 2.0) * scale).round() as i32 - side_pad;
     let ey = win_y - top_pad;
-    let ew = (layout.expanded_w * scale).round() as i32;
+    let ew = (layout.expanded_w * scale).round() as i32 + side_pad * 2;
     let eh = (layout.expanded_h * scale).round() as i32 + top_pad;
 
     mouse_hook::set_island_rects([cx, cy, cx + cw, cy + ch], [ex, ey, ex + ew, ey + eh]);
@@ -947,11 +948,11 @@ fn update_default_island_rects(win_x: i32, win_y: i32, scale: f64, layout: Islan
 fn apply_island_layout(app: &tauri::AppHandle, layout: IslandLayout) {
     if let Some(win) = app.get_webview_window("island") {
         let (x, y, scale) = compute_island_origin(app, layout);
+        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
         let _ = win.set_size(tauri::PhysicalSize::new(
             (layout.win_w * scale).round() as u32,
             (layout.win_h * scale).round() as u32,
         ));
-        let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
         update_default_island_rects(x, y, scale, layout);
     }
 }
@@ -1080,17 +1081,24 @@ fn start_island_hover_worker(app: tauri::AppHandle) -> std::sync::mpsc::Sender<b
 #[derive(serde::Deserialize)]
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 struct IslandBoundsRect {
-    x: f64,
     y: f64,
     w: f64,
     h: f64,
 }
+
+#[cfg(target_os = "windows")]
+static CLIPBOARD_WATCH_ENABLED: AtomicBool = AtomicBool::new(false);
+#[cfg(target_os = "windows")]
+static CLIPBOARD_APP: OnceLock<tauri::AppHandle> = OnceLock::new();
+#[cfg(target_os = "windows")]
+static CLIPBOARD_SINK_HWND: AtomicIsize = AtomicIsize::new(0);
 
 #[tauri::command]
 fn set_island_enabled(app: tauri::AppHandle, enabled: bool, unit: Option<f64>) {
     #[cfg(target_os = "windows")]
     {
         use tauri::Emitter;
+        CLIPBOARD_WATCH_ENABLED.store(enabled, Ordering::SeqCst);
         mouse_hook::set_island_enabled(enabled);
         if let Some(win) = app.get_webview_window("island") {
             let _ = win.set_ignore_cursor_events(true);
@@ -1102,11 +1110,11 @@ fn set_island_enabled(app: tauri::AppHandle, enabled: bool, unit: Option<f64>) {
                 });
                 let layout = island_layout(unit.unwrap_or(ISLAND_BASE_UNIT), monitor_width);
                 let (x, y, scale) = compute_island_origin(&app, layout);
+                let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
                 let _ = win.set_size(tauri::PhysicalSize::new(
                     (layout.win_w * scale).round() as u32,
                     (layout.win_h * scale).round() as u32,
                 ));
-                let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
                 update_default_island_rects(x, y, scale, layout);
                 apply_island_window_styles(&win);
                 let _ = win.show();
@@ -1149,20 +1157,22 @@ fn set_island_bounds(
     #[cfg(target_os = "windows")]
     {
         if let Some(win) = app.get_webview_window("island") {
-            if let Ok(origin) = win.outer_position() {
-                let c = [
-                    origin.x + collapsed.x.round() as i32,
-                    origin.y + collapsed.y.round() as i32,
-                    origin.x + (collapsed.x + collapsed.w).round() as i32,
-                    origin.y + (collapsed.y + collapsed.h).round() as i32,
-                ];
-                let e = [
-                    origin.x + expanded.x.round() as i32,
-                    origin.y + expanded.y.round() as i32,
-                    origin.x + (expanded.x + expanded.w).round() as i32,
-                    origin.y + (expanded.y + expanded.h).round() as i32,
-                ];
-                mouse_hook::set_island_rects(c, e);
+            if let (Ok(origin), Ok(win_size)) = (win.outer_position(), win.inner_size()) {
+                let win_w = win_size.width as i32;
+                let cw = collapsed.w.round() as i32;
+                let cx = origin.x + ((win_w - cw) / 2);
+                let cy = origin.y + collapsed.y.round() as i32;
+                let ch = collapsed.h.round() as i32;
+
+                let ew = expanded.w.round() as i32;
+                let ex = origin.x + ((win_w - ew) / 2);
+                let ey = origin.y + expanded.y.round() as i32;
+                let eh = expanded.h.round() as i32;
+
+                mouse_hook::set_island_rects(
+                    [cx, cy, cx + cw, cy + ch],
+                    [ex, ey, ex + ew, ey + eh],
+                );
             }
         }
     }
@@ -1236,6 +1246,22 @@ struct MediaInfo {
     artist: String,
     album: String,
     cover_base64: String,
+    position_secs: f64,
+    duration_secs: f64,
+}
+
+impl MediaInfo {
+    fn idle() -> Self {
+        Self {
+            is_playing: false,
+            title: "Nothing Playing".into(),
+            artist: "Idle".into(),
+            album: String::new(),
+            cover_base64: String::new(),
+            position_secs: 0.0,
+            duration_secs: 0.0,
+        }
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -1338,6 +1364,45 @@ fn find_media_session() -> Option<windows::Media::Control::GlobalSystemMediaTran
 }
 
 #[cfg(target_os = "windows")]
+fn query_media_timeline(
+    session: &windows::Media::Control::GlobalSystemMediaTransportControlsSession,
+    is_playing: bool,
+) -> (f64, f64) {
+    let Ok(timeline) = session.GetTimelineProperties() else {
+        return (0.0, 0.0);
+    };
+    let start_ticks = timeline.StartTime().map(|t| t.Duration).unwrap_or(0);
+    let end_ticks = timeline.EndTime().map(|t| t.Duration).unwrap_or(0);
+    if end_ticks <= start_ticks {
+        return (0.0, 0.0);
+    }
+    let mut pos_ticks = timeline
+        .Position()
+        .map(|t| t.Duration)
+        .unwrap_or(start_ticks);
+    if is_playing {
+        if let Ok(updated) = timeline.LastUpdatedTime() {
+            let last_ticks = updated.UniversalTime;
+            if last_ticks > 0 {
+                if let Ok(since_epoch) =
+                    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+                {
+                    let now_win_ticks =
+                        (since_epoch.as_nanos() / 100) as i64 + 116_444_736_000_000_000;
+                    if last_ticks <= now_win_ticks {
+                        pos_ticks = pos_ticks.saturating_add(now_win_ticks - last_ticks);
+                    }
+                }
+            }
+        }
+    }
+    let clamped = pos_ticks.clamp(start_ticks, end_ticks);
+    let duration_secs = (end_ticks - start_ticks) as f64 / 10_000_000.0;
+    let position_secs = (clamped - start_ticks) as f64 / 10_000_000.0;
+    (position_secs, duration_secs)
+}
+
+#[cfg(target_os = "windows")]
 fn query_media_info_internal(
     last_title: &mut String,
     last_artist: &mut String,
@@ -1347,15 +1412,7 @@ fn query_media_info_internal(
 
     let session = match find_media_session() {
         Some(s) => s,
-        None => {
-            return MediaInfo {
-                is_playing: false,
-                title: "Nothing Playing".into(),
-                artist: "Idle".into(),
-                album: String::new(),
-                cover_base64: String::new(),
-            };
-        }
+        None => return MediaInfo::idle(),
     };
 
     let is_playing = session
@@ -1366,6 +1423,8 @@ fn query_media_info_internal(
             s == windows::Media::Control::GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing
         })
         .unwrap_or(false);
+
+    let (position_secs, duration_secs) = query_media_timeline(&session, is_playing);
 
     let media_props = session
         .TryGetMediaPropertiesAsync()
@@ -1399,6 +1458,8 @@ fn query_media_info_internal(
             },
             album: String::new(),
             cover_base64: String::new(),
+            position_secs,
+            duration_secs,
         };
     }
 
@@ -1452,6 +1513,8 @@ fn query_media_info_internal(
             album
         },
         cover_base64,
+        position_secs,
+        duration_secs,
     }
 }
 
@@ -1485,24 +1548,67 @@ fn get_media_status() -> MediaInfo {
                 return info.clone();
             }
         }
-        MediaInfo {
-            is_playing: false,
-            title: "Nothing Playing".into(),
-            artist: "Idle".into(),
-            album: String::new(),
-            cover_base64: String::new(),
-        }
+        MediaInfo::idle()
     }
     #[cfg(not(target_os = "windows"))]
     {
-        MediaInfo {
-            is_playing: false,
-            title: "Nothing Playing".into(),
-            artist: "Idle".into(),
-            album: String::new(),
-            cover_base64: String::new(),
-        }
+        MediaInfo::idle()
     }
+}
+
+#[cfg(target_os = "windows")]
+fn try_seek_session_by_delta(
+    session: &windows::Media::Control::GlobalSystemMediaTransportControlsSession,
+    delta_seconds: i64,
+) -> bool {
+    let Ok(timeline) = session.GetTimelineProperties() else {
+        return false;
+    };
+    let Ok(pos) = timeline.Position() else {
+        return false;
+    };
+    let start_ticks = timeline.StartTime().map(|t| t.Duration).unwrap_or(0);
+    let end_ticks = timeline.EndTime().map(|t| t.Duration).unwrap_or(0);
+    let current_ticks = pos.Duration;
+    let new_ticks = (current_ticks + delta_seconds * 10_000_000).max(start_ticks);
+    let target_ticks = if end_ticks > start_ticks {
+        new_ticks.min(end_ticks)
+    } else {
+        new_ticks
+    };
+    session
+        .TryChangePlaybackPositionAsync(target_ticks)
+        .and_then(|op| op.get())
+        .unwrap_or(false)
+}
+
+#[cfg(target_os = "windows")]
+fn try_skip_session(
+    session: &windows::Media::Control::GlobalSystemMediaTransportControlsSession,
+    forward: bool,
+) -> bool {
+    let controls = session
+        .GetPlaybackInfo()
+        .ok()
+        .and_then(|info| info.Controls().ok());
+    let skip_enabled = controls
+        .map(|c| {
+            if forward {
+                c.IsNextEnabled().unwrap_or(true)
+            } else {
+                c.IsPreviousEnabled().unwrap_or(true)
+            }
+        })
+        .unwrap_or(true);
+    if !skip_enabled {
+        return false;
+    }
+    let op = if forward {
+        session.TrySkipNextAsync()
+    } else {
+        session.TrySkipPreviousAsync()
+    };
+    op.and_then(|o| o.get()).unwrap_or(false)
 }
 
 #[tauri::command]
@@ -1511,7 +1617,9 @@ fn toggle_media_playback() -> bool {
     {
         std::thread::spawn(|| {
             if let Some(session) = find_media_session() {
-                let _ = session.TryTogglePlayPauseAsync();
+                if let Ok(op) = session.TryTogglePlayPauseAsync() {
+                    let _ = op.get();
+                }
             }
         });
         true
@@ -1528,7 +1636,9 @@ fn next_media_track() -> bool {
     {
         std::thread::spawn(|| {
             if let Some(session) = find_media_session() {
-                let _ = session.TrySkipNextAsync();
+                if !try_skip_session(&session, true) {
+                    let _ = try_seek_session_by_delta(&session, 10);
+                }
             }
         });
         true
@@ -1545,7 +1655,9 @@ fn previous_media_track() -> bool {
     {
         std::thread::spawn(|| {
             if let Some(session) = find_media_session() {
-                let _ = session.TrySkipPreviousAsync();
+                if !try_skip_session(&session, false) {
+                    let _ = try_seek_session_by_delta(&session, -10);
+                }
             }
         });
         true
@@ -1562,34 +1674,8 @@ fn seek_media(delta_seconds: i64) -> bool {
     {
         std::thread::spawn(move || {
             if let Some(session) = find_media_session() {
-                if let Ok(timeline) = session.GetTimelineProperties() {
-                    if let Ok(pos) = timeline.Position() {
-                        let current_ticks = pos.Duration;
-                        let delta_ticks = delta_seconds * 10_000_000;
-                        let new_ticks = (current_ticks + delta_ticks).max(0);
-                        let target_ticks = if let Ok(end) = timeline.EndTime() {
-                            if end.Duration > 0 {
-                                new_ticks.min(end.Duration)
-                            } else {
-                                new_ticks
-                            }
-                        } else {
-                            new_ticks
-                        };
-                        if let Ok(op) = session.TryChangePlaybackPositionAsync(target_ticks) {
-                            if let Ok(success) = op.get() {
-                                if success {
-                                    return;
-                                }
-                            }
-                        }
-                    }
-                }
-                // Fallback: If seeking is unsupported by the player, trigger skip
-                if delta_seconds > 0 {
-                    let _ = session.TrySkipNextAsync();
-                } else {
-                    let _ = session.TrySkipPreviousAsync();
+                if !try_seek_session_by_delta(&session, delta_seconds) {
+                    let _ = try_skip_session(&session, delta_seconds > 0);
                 }
             }
         });
@@ -1598,6 +1684,38 @@ fn seek_media(delta_seconds: i64) -> bool {
     #[cfg(not(target_os = "windows"))]
     {
         let _ = delta_seconds;
+        true
+    }
+}
+
+#[tauri::command]
+fn seek_media_to(position_secs: f64) -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        std::thread::spawn(move || {
+            if let Some(session) = find_media_session() {
+                if let Ok(timeline) = session.GetTimelineProperties() {
+                    let start_ticks = timeline.StartTime().map(|t| t.Duration).unwrap_or(0);
+                    let end_ticks = timeline.EndTime().map(|t| t.Duration).unwrap_or(0);
+                    let offset_ticks = (position_secs.max(0.0) * 10_000_000.0).round() as i64;
+                    let target_ticks = if end_ticks > start_ticks {
+                        start_ticks
+                            .saturating_add(offset_ticks)
+                            .clamp(start_ticks, end_ticks)
+                    } else {
+                        start_ticks.saturating_add(offset_ticks)
+                    };
+                    if let Ok(op) = session.TryChangePlaybackPositionAsync(target_ticks) {
+                        let _ = op.get();
+                    }
+                }
+            }
+        });
+        true
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = position_secs;
         true
     }
 }
@@ -1841,6 +1959,277 @@ struct BatteryInfo {
     ac_online: bool,
 }
 
+#[cfg(target_os = "windows")]
+static CLIPBOARD_LOCK: Mutex<()> = Mutex::new(());
+
+#[cfg(target_os = "windows")]
+fn read_windows_clipboard_text() -> Result<Option<String>, ()> {
+    let _guard = CLIPBOARD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    use std::ffi::OsString;
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::Foundation::HGLOBAL;
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard,
+    };
+    use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+    use windows::Win32::System::Ole::CF_UNICODETEXT;
+
+    unsafe {
+        if IsClipboardFormatAvailable(CF_UNICODETEXT.0 as u32).is_err() {
+            return Ok(None);
+        }
+        if OpenClipboard(None).is_err() {
+            return Err(());
+        }
+        let handle = match GetClipboardData(CF_UNICODETEXT.0 as u32) {
+            Ok(h) => h,
+            Err(_) => {
+                let _ = CloseClipboard();
+                return Ok(None);
+            }
+        };
+        let hglobal = HGLOBAL(handle.0);
+        let ptr = GlobalLock(hglobal) as *const u16;
+        if ptr.is_null() {
+            let _ = CloseClipboard();
+            return Ok(None);
+        }
+        let bytes = GlobalSize(hglobal);
+        let max_units = if bytes == 0 {
+            0
+        } else {
+            (bytes / 2).saturating_sub(1)
+        };
+        let mut len = 0usize;
+        while len < max_units {
+            if *ptr.add(len) == 0 {
+                break;
+            }
+            len += 1;
+        }
+        let slice = std::slice::from_raw_parts(ptr, len);
+        let text = OsString::from_wide(slice).to_string_lossy().into_owned();
+        let _ = GlobalUnlock(hglobal);
+        let _ = CloseClipboard();
+        if text.trim().is_empty() {
+            Ok(None)
+        } else {
+            Ok(Some(text))
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn handle_clipboard_update() {
+    use tauri::Emitter;
+
+    if !CLIPBOARD_WATCH_ENABLED.load(Ordering::SeqCst) {
+        return;
+    }
+    for attempt in 0..3 {
+        match read_windows_clipboard_text() {
+            Ok(Some(text)) => {
+                if let Some(app) = CLIPBOARD_APP.get() {
+                    let _ = app.emit_to("island", "clipboard-updated", text);
+                }
+                return;
+            }
+            Ok(None) => return,
+            Err(()) if attempt < 2 => {
+                std::thread::sleep(std::time::Duration::from_millis(15));
+            }
+            Err(()) => return,
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+unsafe extern "system" fn clipboard_wndproc(
+    hwnd: windows::Win32::Foundation::HWND,
+    msg: u32,
+    wparam: windows::Win32::Foundation::WPARAM,
+    lparam: windows::Win32::Foundation::LPARAM,
+) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::System::DataExchange::RemoveClipboardFormatListener;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        DefWindowProcW, PostQuitMessage, WM_APP, WM_CLIPBOARDUPDATE,
+    };
+
+    if msg == WM_CLIPBOARDUPDATE {
+        let _ = std::panic::catch_unwind(handle_clipboard_update);
+    } else if msg == WM_APP {
+        let _ = RemoveClipboardFormatListener(hwnd);
+        PostQuitMessage(0);
+    }
+    DefWindowProcW(hwnd, msg, wparam, lparam)
+}
+
+#[cfg(target_os = "windows")]
+fn start_clipboard_monitor(app: tauri::AppHandle) {
+    let _ = CLIPBOARD_APP.set(app);
+    std::thread::Builder::new()
+        .name("clipboard_monitor".into())
+        .spawn(|| {
+            use windows::core::w;
+            use windows::Win32::Foundation::HINSTANCE;
+            use windows::Win32::System::DataExchange::AddClipboardFormatListener;
+            use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+            use windows::Win32::UI::WindowsAndMessaging::{
+                CreateWindowExW, DispatchMessageW, GetMessageW, RegisterClassW, TranslateMessage,
+                HWND_MESSAGE, MSG, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSW,
+            };
+
+            unsafe {
+                let hmodule = GetModuleHandleW(None).unwrap_or_default();
+                let hinstance = HINSTANCE(hmodule.0);
+                let class_name = w!("NothingWPClipboardSink");
+                let wc = WNDCLASSW {
+                    lpfnWndProc: Some(clipboard_wndproc),
+                    hInstance: hinstance,
+                    lpszClassName: class_name,
+                    ..Default::default()
+                };
+                if RegisterClassW(&wc) == 0 {
+                    return;
+                }
+                let Ok(hwnd) = CreateWindowExW(
+                    WINDOW_EX_STYLE::default(),
+                    class_name,
+                    class_name,
+                    WINDOW_STYLE::default(),
+                    0,
+                    0,
+                    0,
+                    0,
+                    Some(HWND_MESSAGE),
+                    None,
+                    Some(hinstance),
+                    None,
+                ) else {
+                    return;
+                };
+                if AddClipboardFormatListener(hwnd).is_err() {
+                    return;
+                }
+                CLIPBOARD_SINK_HWND.store(hwnd.0 as isize, Ordering::Relaxed);
+                let mut msg = MSG::default();
+                while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+        })
+        .expect("failed to spawn clipboard monitor thread");
+}
+
+#[cfg(target_os = "windows")]
+fn stop_clipboard_monitor() {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, WM_APP};
+
+    let sink = CLIPBOARD_SINK_HWND.swap(0, Ordering::Relaxed);
+    if sink != 0 {
+        unsafe {
+            let _ = PostMessageW(Some(HWND(sink as *mut _)), WM_APP, WPARAM(0), LPARAM(0));
+        }
+    }
+}
+
+#[tauri::command]
+fn get_clipboard_text() -> Option<String> {
+    #[cfg(target_os = "windows")]
+    {
+        read_windows_clipboard_text().ok().flatten()
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        None
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn clipboard_owner_hwnd(app: &tauri::AppHandle) -> Option<isize> {
+    let sink = CLIPBOARD_SINK_HWND.load(Ordering::Relaxed);
+    if sink != 0 {
+        return Some(sink);
+    }
+    for label in ["island", "main"] {
+        if let Some(win) = app.get_webview_window(label) {
+            if let Ok(hwnd) = win.hwnd() {
+                return Some(hwnd.0 as isize);
+            }
+        }
+    }
+    None
+}
+
+#[cfg(target_os = "windows")]
+fn write_windows_clipboard_text(text: &str, owner_raw: Option<isize>) -> Result<(), String> {
+    use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL, HWND};
+    use windows::Win32::System::DataExchange::{
+        CloseClipboard, EmptyClipboard, OpenClipboard, SetClipboardData,
+    };
+    use windows::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+    use windows::Win32::System::Ole::CF_UNICODETEXT;
+
+    let Some(owner_ptr) = owner_raw.filter(|&ptr| ptr != 0) else {
+        return Err("No clipboard owner window available".to_string());
+    };
+    let owner = Some(HWND(owner_ptr as *mut _));
+
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let bytes = wide.len() * std::mem::size_of::<u16>();
+
+    for attempt in 0..3 {
+        let _guard = CLIPBOARD_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        unsafe {
+            if let Err(err) = OpenClipboard(owner) {
+                drop(_guard);
+                if attempt < 2 {
+                    std::thread::sleep(std::time::Duration::from_millis(15));
+                    continue;
+                }
+                return Err(err.to_string());
+            }
+            let result = (|| -> Result<(), String> {
+                EmptyClipboard().map_err(|e| e.to_string())?;
+                let hmem = GlobalAlloc(GMEM_MOVEABLE, bytes).map_err(|e| e.to_string())?;
+                let ptr = GlobalLock(hmem) as *mut u16;
+                if ptr.is_null() {
+                    let _ = GlobalFree(Some(HGLOBAL(hmem.0)));
+                    return Err("GlobalLock failed".to_string());
+                }
+                std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr, wide.len());
+                let _ = GlobalUnlock(hmem);
+                if let Err(err) = SetClipboardData(CF_UNICODETEXT.0 as u32, Some(HANDLE(hmem.0))) {
+                    let _ = GlobalFree(Some(HGLOBAL(hmem.0)));
+                    return Err(err.to_string());
+                }
+                Ok(())
+            })();
+            let _ = CloseClipboard();
+            return result;
+        }
+    }
+    Err("Failed to open clipboard".to_string())
+}
+
+#[tauri::command]
+async fn set_clipboard_text(app: tauri::AppHandle, text: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        let owner_raw = clipboard_owner_hwnd(&app);
+        tauri::async_runtime::spawn_blocking(move || write_windows_clipboard_text(&text, owner_raw))
+            .await
+            .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (app, text);
+        Err("Clipboard not supported on this platform".to_string())
+    }
+}
+
 #[tauri::command]
 fn get_battery_status() -> BatteryInfo {
     #[cfg(target_os = "windows")]
@@ -1915,8 +2304,11 @@ pub fn run() {
             next_media_track,
             previous_media_track,
             seek_media,
+            seek_media_to,
             get_screen_time,
             get_battery_status,
+            get_clipboard_text,
+            set_clipboard_text,
             set_island_enabled,
             set_island_size,
             set_island_bounds,
@@ -1938,6 +2330,7 @@ pub fn run() {
                 mouse_hook::install(hwnd.0 as isize);
                 start_media_monitor();
                 start_screentime_tracker();
+                start_clipboard_monitor(app.handle().clone());
             }
 
             // System tray
@@ -1980,6 +2373,7 @@ pub fn run() {
         .run(|_app_handle, event| {
             #[cfg(target_os = "windows")]
             if let tauri::RunEvent::Exit = event {
+                stop_clipboard_monitor();
                 mouse_hook::uninstall();
             }
         });
