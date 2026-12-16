@@ -6,7 +6,7 @@ An optional floating top-of-screen overlay (separate Tauri window) that shows a 
 
 - Disabled by default (`dynamicIsland: false` in settings defaults).
 - When enabled, a transparent always-on-top island window is shown at the top-center of the primary monitor.
-- Collapsed state: thin pill (or compact playing capsule when media is playing and Live Audio Capsule is enabled in Settings; `dynamicIslandLiveAudio: true` by default). When Live Audio Capsule is disabled and audio is playing, the resting top line indicator highlights in Widget Red.
+- Collapsed state: thin pill, or compact `30px` live capsule when active (Timer capsule shows a red progress ring + remaining time when `Live Timer Capsule` is enabled, `dynamicIslandLiveTimer: true` by default; Audio capsule shows thumbnail + waveform when `Live Audio Capsule` is enabled, `dynamicIslandLiveAudio: true` by default). Priority when multiple are active: completed Timer (`DONE`, auto-hides after the ~10s alert) > playing Audio > running Timer. If the corresponding live capsule setting is disabled while active, the resting `6px` top line indicator highlights in Widget Red.
 - Hovering the collapsed hit area expands the island; leaving the expanded hit area collapses it.
 - Hover enter/exit is ignored while mouse buttons are held to avoid collapsing during interaction.
 
@@ -34,7 +34,8 @@ An optional floating top-of-screen overlay (separate Tauri window) that shows a 
 - Home (body): current media (title/artist/cover) with previous/play-pause/next controls and seek slider, and quick actions (Wi-Fi, Bluetooth, mute, Settings).
 - Clipboard (body): text-only, in-memory clipboard history (up to 8 recent items), one-line truncated previews, click an item to copy it back.
 - Note (body): persisted quick borderless text note (`islandNote` in settings store, 800-char limit with `count/800` indicator). Clicking into the note temporarily allows focus activation on the island window so typing works on Windows, then restores `WS_EX_NOACTIVATE` on blur/collapse.
-- Header (shared structure): centered dots on every page. Left shows page context (Home: time/date, Clipboard/Note: page label). Right shows page context/actions (Home: weather/RAM/battery, Clipboard: `count/8` + Clear, Note: `count/800` + Clear). Clipboard text changes are captured in memory via OS clipboard update notifications only while the island is enabled.
+- Timer (body): in-memory focus countdown (`MM:SS`, switching to `HH:MM:SS` at `>= 1h` up to `24:00:00` max; `-1M`/`+1M` hold-to-accelerate steppers, `Start`/`Pause`/`Restart`, progress bar, `1M`/`5M`/`15M`/`25M`/`1H` presets, and a ~10s chime-and-pause Web Audio completion alarm that stops immediately on restart/reset/adjust).
+- Header (shared structure): centered dots on every page. Left shows page context (Home: time/date, Clipboard/Note/Timer: page label). Right shows page context/actions (Home: weather/RAM/battery, Clipboard: `count/8` + Clear, Note: `count/800` + Clear, Timer: status + Reset). Clipboard text changes are captured in memory via OS clipboard update notifications only while the island is enabled.
 
 ## How to add a new tab/page
 

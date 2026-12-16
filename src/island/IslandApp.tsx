@@ -52,6 +52,7 @@ const ISLAND_PAGES = [
   { id: "home", label: "Home" },
   { id: "clipboard", label: "Clipboard" },
   { id: "note", label: "Note" },
+  { id: "timer", label: "Timer" },
 ] as const;
 
 type IslandPage = (typeof ISLAND_PAGES)[number]["id"];
@@ -135,6 +136,77 @@ function formatMediaTime(seconds: number) {
 const MAX_CLIPBOARD_ITEMS = 8;
 const ISLAND_NOTE_KEY = "islandNote";
 const MAX_NOTE_LENGTH = 800;
+const TIMER_PRESETS = [
+  { minutes: 1, label: "1M" },
+  { minutes: 5, label: "5M" },
+  { minutes: 15, label: "15M" },
+  { minutes: 25, label: "25M" },
+  { minutes: 60, label: "1H" },
+] as const;
+const MIN_TIMER_SECONDS = 60;
+const MAX_TIMER_SECONDS = 24 * 60 * 60;
+const DEFAULT_TIMER_SECONDS = 25 * 60;
+const TIMER_RING_RADIUS = 8;
+const TIMER_RING_CIRCUMFERENCE = 2 * Math.PI * TIMER_RING_RADIUS;
+const TIMER_ALARM_HIDE_MS = 10000;
+
+function formatTimerClock(totalSeconds: number) {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  const secs = safe % 60;
+  if (hrs > 0) {
+    return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  }
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function playTimerAlarm(): () => void {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return () => {};
+    const ctx = new AudioCtx();
+    const startAt = ctx.currentTime;
+    const cycleGap = 0.95;
+    const repeatCount = 11; // ~9.8s total alarm duration (chime + pause)
+
+    for (let cycle = 0; cycle < repeatCount; cycle++) {
+      const base = startAt + cycle * cycleGap;
+      [880, 1046.5].forEach((freq, idx) => {
+        const noteStart = base + idx * 0.12;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, noteStart);
+        gain.gain.setValueAtTime(0.0001, noteStart);
+        gain.gain.exponentialRampToValueAtTime(0.12, noteStart + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, noteStart + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(noteStart);
+        osc.stop(noteStart + 0.18);
+      });
+    }
+
+    let closed = false;
+    const closeTimer = window.setTimeout(() => {
+      if (closed) return;
+      closed = true;
+      void ctx.close().catch(() => {});
+    }, 10200);
+
+    return () => {
+      if (closed) return;
+      closed = true;
+      window.clearTimeout(closeTimer);
+      void ctx.close().catch(() => {});
+    };
+  } catch {
+    return () => {};
+  }
+}
 
 function normalizeClipboardText(text: string) {
   return text.replace(/\s+/g, " ").trim();
@@ -162,6 +234,11 @@ export default function IslandApp() {
   const [clipboardItems, setClipboardItems] = useState<ClipboardEntry[]>([]);
   const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
   const [noteText, setNoteText] = useState("");
+  const [timerDurationSecs, setTimerDurationSecs] = useState(DEFAULT_TIMER_SECONDS);
+  const [timerRemainingSecs, setTimerRemainingSecs] = useState(DEFAULT_TIMER_SECONDS);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerFinished, setTimerFinished] = useState(false);
+  const [timerDoneCapsule, setTimerDoneCapsule] = useState(false);
   const [wifi, setWifi] = useState<WifiStatus>({
     enabled: true,
     connected: true,
@@ -198,11 +275,22 @@ export default function IslandApp() {
   const noteLatestRef = useRef("");
   const noteLoadedRef = useRef(false);
   const noteDirtyRef = useRef(false);
+  const timerEndAtRef = useRef<number | null>(null);
+  const timerDurationRef = useRef(DEFAULT_TIMER_SECONDS);
+  const timerHoldDelayRef = useRef<number | null>(null);
+  const timerHoldIntervalRef = useRef<number | null>(null);
+  const timerAlarmStopRef = useRef<(() => void) | null>(null);
+  const timerDoneHideRef = useRef<number | null>(null);
   const swipeRef = useRef<{ x: number; y: number; pointerId: number } | null>(null);
   const suppressClickRef = useRef(false);
   const enabled = settings?.dynamicIsland ?? false;
   const liveAudioEnabled = settings?.dynamicIslandLiveAudio ?? true;
-  const showPlayingCapsule = liveAudioEnabled && media.is_playing;
+  const liveTimerEnabled = settings?.dynamicIslandLiveTimer ?? true;
+  const showTimerDoneCapsule = liveTimerEnabled && timerFinished && timerDoneCapsule;
+  const showAudioCapsule = !showTimerDoneCapsule && liveAudioEnabled && media.is_playing;
+  const showTimerCapsule =
+    showTimerDoneCapsule || (!showAudioCapsule && liveTimerEnabled && timerRunning);
+  const showCompactCapsule = showTimerCapsule || showAudioCapsule;
   const unit = settings?.unit ?? DEFAULT_UNIT;
   const activePageIndex = Math.max(
     0,
@@ -299,8 +387,8 @@ export default function IslandApp() {
   }, [hovered]);
 
   useEffect(() => {
-    mediaRef.current = showPlayingCapsule;
-  }, [showPlayingCapsule]);
+    mediaRef.current = showCompactCapsule;
+  }, [showCompactCapsule]);
 
   useTheme(settings?.theme ?? "dark");
 
@@ -366,7 +454,7 @@ export default function IslandApp() {
           })
             .then(() => {
               if (loaded.dynamicIsland) {
-                syncBounds(nextUnit, (loaded.dynamicIslandLiveAudio ?? true) && mediaRef.current);
+                syncBounds(nextUnit, mediaRef.current);
               }
             })
             .catch(() => {});
@@ -436,6 +524,20 @@ export default function IslandApp() {
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
       }
+      if (timerHoldDelayRef.current !== null) {
+        window.clearTimeout(timerHoldDelayRef.current);
+      }
+      if (timerHoldIntervalRef.current !== null) {
+        window.clearInterval(timerHoldIntervalRef.current);
+      }
+      if (timerAlarmStopRef.current) {
+        timerAlarmStopRef.current();
+        timerAlarmStopRef.current = null;
+      }
+      if (timerDoneHideRef.current !== null) {
+        window.clearTimeout(timerDoneHideRef.current);
+        timerDoneHideRef.current = null;
+      }
       if (noteSaveTimerRef.current !== null) {
         window.clearTimeout(noteSaveTimerRef.current);
         noteSaveTimerRef.current = null;
@@ -476,7 +578,7 @@ export default function IslandApp() {
   // Sync exact physical-pixel hit regions with the Rust mouse hook whenever scale or idle shape changes.
   useEffect(() => {
     if (!isTauri || !enabled) return;
-    const handleSync = () => syncBounds(unit, showPlayingCapsule);
+    const handleSync = () => syncBounds(unit, showCompactCapsule);
 
     handleSync();
     window.addEventListener("resize", handleSync);
@@ -486,7 +588,7 @@ export default function IslandApp() {
       window.removeEventListener("resize", handleSync);
       mq.removeEventListener("change", handleSync);
     };
-  }, [enabled, showPlayingCapsule, unit, syncBounds]);
+  }, [enabled, showCompactCapsule, unit, syncBounds]);
 
   // Clock tick
   useEffect(() => {
@@ -494,6 +596,36 @@ export default function IslandApp() {
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, [enabled]);
+
+  // Countdown timer tick
+  useEffect(() => {
+    if (!enabled || !timerRunning) return;
+    const syncRemaining = () => {
+      if (timerEndAtRef.current === null) return;
+      const left = Math.max(0, Math.ceil((timerEndAtRef.current - Date.now()) / 1000));
+      setTimerRemainingSecs(left);
+      if (left <= 0) {
+        timerEndAtRef.current = null;
+        setTimerRunning(false);
+        setTimerFinished(true);
+        setTimerDoneCapsule(true);
+        if (timerDoneHideRef.current !== null) {
+          window.clearTimeout(timerDoneHideRef.current);
+        }
+        timerDoneHideRef.current = window.setTimeout(() => {
+          setTimerDoneCapsule(false);
+          timerDoneHideRef.current = null;
+        }, TIMER_ALARM_HIDE_MS);
+        if (timerAlarmStopRef.current) {
+          timerAlarmStopRef.current();
+        }
+        timerAlarmStopRef.current = playTimerAlarm();
+      }
+    };
+    syncRemaining();
+    const timer = setInterval(syncRemaining, 250);
+    return () => clearInterval(timer);
+  }, [enabled, timerRunning]);
 
   // Weather fetch (hourly, matching WeatherWidget)
   const weatherCity = settings?.weatherCity ?? "";
@@ -787,6 +919,115 @@ export default function IslandApp() {
     noteInputRef.current?.focus();
   };
 
+  const stopTimerHold = useCallback(() => {
+    if (timerHoldDelayRef.current !== null) {
+      window.clearTimeout(timerHoldDelayRef.current);
+      timerHoldDelayRef.current = null;
+    }
+    if (timerHoldIntervalRef.current !== null) {
+      window.clearInterval(timerHoldIntervalRef.current);
+      timerHoldIntervalRef.current = null;
+    }
+  }, []);
+
+  const stopTimerAlarm = useCallback(() => {
+    if (timerAlarmStopRef.current) {
+      timerAlarmStopRef.current();
+      timerAlarmStopRef.current = null;
+    }
+    if (timerDoneHideRef.current !== null) {
+      window.clearTimeout(timerDoneHideRef.current);
+      timerDoneHideRef.current = null;
+    }
+    setTimerDoneCapsule(false);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) {
+      stopTimerHold();
+      stopTimerAlarm();
+    }
+  }, [enabled, stopTimerAlarm, stopTimerHold]);
+
+  const handleToggleTimer = () => {
+    stopTimerHold();
+    stopTimerAlarm();
+    if (timerRunning) {
+      if (timerEndAtRef.current !== null) {
+        const left = Math.max(0, Math.ceil((timerEndAtRef.current - Date.now()) / 1000));
+        setTimerRemainingSecs(left);
+      }
+      timerEndAtRef.current = null;
+      setTimerRunning(false);
+      return;
+    }
+    const startSecs =
+      timerFinished || timerRemainingSecs <= 0 ? timerDurationSecs : timerRemainingSecs;
+    setTimerRemainingSecs(startSecs);
+    setTimerFinished(false);
+    timerEndAtRef.current = Date.now() + startSecs * 1000;
+    setTimerRunning(true);
+  };
+
+  const handleResetTimer = () => {
+    stopTimerHold();
+    stopTimerAlarm();
+    timerEndAtRef.current = null;
+    setTimerRunning(false);
+    setTimerFinished(false);
+    setTimerRemainingSecs(timerDurationSecs);
+  };
+
+  const handleSelectTimerPreset = (minutes: number) => {
+    stopTimerHold();
+    stopTimerAlarm();
+    const secs = clamp(minutes * 60, MIN_TIMER_SECONDS, MAX_TIMER_SECONDS);
+    timerDurationRef.current = secs;
+    timerEndAtRef.current = null;
+    setTimerRunning(false);
+    setTimerFinished(false);
+    setTimerDurationSecs(secs);
+    setTimerRemainingSecs(secs);
+  };
+
+  const adjustTimer = useCallback(
+    (deltaMinutes: number) => {
+      stopTimerAlarm();
+      const next = clamp(
+        timerDurationRef.current + deltaMinutes * 60,
+        MIN_TIMER_SECONDS,
+        MAX_TIMER_SECONDS,
+      );
+      timerDurationRef.current = next;
+      timerEndAtRef.current = null;
+      setTimerFinished(false);
+      setTimerDurationSecs(next);
+      setTimerRemainingSecs(next);
+      if (
+        (deltaMinutes < 0 && next <= MIN_TIMER_SECONDS) ||
+        (deltaMinutes > 0 && next >= MAX_TIMER_SECONDS)
+      ) {
+        stopTimerHold();
+      }
+    },
+    [stopTimerAlarm, stopTimerHold],
+  );
+
+  const startTimerHold = (deltaMinutes: number, e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || timerRunning) return;
+    stopTimerHold();
+    adjustTimer(deltaMinutes);
+    let ticks = 0;
+    timerHoldDelayRef.current = window.setTimeout(() => {
+      timerHoldDelayRef.current = null;
+      timerHoldIntervalRef.current = window.setInterval(() => {
+        ticks += 1;
+        const stepMultiplier = ticks > 16 ? 15 : ticks > 6 ? 5 : 1;
+        adjustTimer(deltaMinutes * stepMultiplier);
+      }, 90);
+    }, 350);
+  };
+
   if (!enabled) return null;
 
   const hours = String(now.getHours() % 12 || 12).padStart(2, "0");
@@ -811,13 +1052,20 @@ export default function IslandApp() {
   const isWifiOnline = wifi.enabled && wifi.connected;
   const isBatteryLow = battery.has_battery && !battery.charging && battery.percent <= 30;
   const batteryFillWidth = Math.max(1, Math.round((battery.percent / 100) * 11));
+  const timerProgressPercent =
+    timerDurationSecs > 0
+      ? clamp(((timerDurationSecs - timerRemainingSecs) / timerDurationSecs) * 100, 0, 100)
+      : 0;
+  const timerRingDashOffset = TIMER_RING_CIRCUMFERENCE * (1 - timerProgressPercent / 100);
 
   return (
     <div className="island-stage">
       <div
         className={`island-pill bg-widget-surface text-theme-primary select-none ${
-          showPlayingCapsule ? "playing" : ""
-        } ${hovered ? "expanded" : ""}`}
+          showCompactCapsule ? "playing" : ""
+        } ${showTimerCapsule ? "is-timer-capsule" : showAudioCapsule ? "is-audio-capsule" : ""} ${
+          hovered ? "expanded" : ""
+        }`}
         onMouseEnter={() => {
           if (!isTauri) setHovered(true);
         }}
@@ -825,11 +1073,13 @@ export default function IslandApp() {
           if (!isTauri) setHovered(false);
         }}
       >
-        {/* Resting Top Line Handle (shown when collapsed without playing capsule) */}
+        {/* Resting Top Line Handle (shown when collapsed without compact capsule) */}
         <div className="island-line-handle" aria-hidden="true">
           <span
             className={`island-line-indicator ${
-              audio.muted || (!liveAudioEnabled && media.is_playing)
+              audio.muted ||
+              (!liveAudioEnabled && media.is_playing) ||
+              (!liveTimerEnabled && (timerRunning || timerDoneCapsule))
                 ? "bg-nothing-widget-red"
                 : "bg-theme-primary opacity-60"
             }`}
@@ -853,6 +1103,28 @@ export default function IslandApp() {
             <span className="island-wave-bar" />
             <span className="island-wave-bar" />
           </div>
+        </div>
+
+        {/* Compact Timer Capsule (left progress ring + right time remaining) */}
+        <div className="island-timer-compact" aria-hidden="true">
+          <svg className="island-timer-ring" viewBox="0 0 24 24">
+            <circle className="island-timer-ring-track" cx="12" cy="12" r={TIMER_RING_RADIUS} />
+            <circle
+              className="island-timer-ring-fill"
+              cx="12"
+              cy="12"
+              r={TIMER_RING_RADIUS}
+              strokeDasharray={TIMER_RING_CIRCUMFERENCE}
+              strokeDashoffset={timerRingDashOffset}
+            />
+          </svg>
+          <span
+            className={`font-body text-widget-period tabular-nums leading-none ${
+              timerFinished ? "text-nothing-widget-red" : "text-theme-primary"
+            }`}
+          >
+            {formatTimerClock(timerRemainingSecs)}
+          </span>
         </div>
 
         {/* Expanded Capsule View */}
@@ -973,7 +1245,7 @@ export default function IslandApp() {
                     CLEAR
                   </button>
                 </div>
-              ) : (
+              ) : page === "note" ? (
                 <div className="flex items-center gap-2.5">
                   <span
                     className={`font-dot text-widget-subtitle tabular-nums tracking-wider leading-none ${
@@ -992,6 +1264,34 @@ export default function IslandApp() {
                     title="Clear note"
                   >
                     CLEAR
+                  </button>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className={`font-dot text-widget-subtitle tracking-wider leading-none ${
+                      timerFinished
+                        ? "text-nothing-widget-red"
+                        : timerRunning
+                          ? "text-theme-primary"
+                          : "text-theme-muted"
+                    }`}
+                  >
+                    {timerFinished
+                      ? "DONE"
+                      : timerRunning
+                        ? "RUNNING"
+                        : timerRemainingSecs < timerDurationSecs
+                          ? "PAUSED"
+                          : "READY"}
+                  </span>
+                  <button
+                    type="button"
+                    className="island-clipboard-clear font-dot text-widget-subtitle tracking-wider leading-none"
+                    onClick={handleResetTimer}
+                    title="Reset timer"
+                  >
+                    RESET
                   </button>
                 </div>
               )}
@@ -1291,7 +1591,7 @@ export default function IslandApp() {
                   )}
                 </div>
               </div>
-            ) : (
+            ) : page === "note" ? (
               <div className="island-page-content island-note">
                 <textarea
                   ref={noteInputRef}
@@ -1309,6 +1609,97 @@ export default function IslandApp() {
                   spellCheck={false}
                   className="island-note-input font-body text-widget-period leading-relaxed"
                 />
+              </div>
+            ) : (
+              <div className="island-page-content island-timer">
+                <div className="island-timer-main">
+                  <div className="island-timer-row">
+                    <span
+                      className={`font-body text-widget-time tabular-nums leading-none ${
+                        timerFinished ? "text-nothing-widget-red" : "text-theme-primary"
+                      }`}
+                    >
+                      {formatTimerClock(timerRemainingSecs)}
+                    </span>
+
+                    <div className="island-timer-controls">
+                      <button
+                        type="button"
+                        className="island-timer-step font-dot text-widget-subtitle tracking-wider"
+                        disabled={timerRunning || timerDurationSecs <= MIN_TIMER_SECONDS}
+                        onPointerDown={(e) => startTimerHold(-1, e)}
+                        onPointerUp={stopTimerHold}
+                        onPointerLeave={stopTimerHold}
+                        onPointerCancel={stopTimerHold}
+                        onKeyDown={(e) => {
+                          if (!timerRunning && (e.key === "Enter" || e.key === " ")) {
+                            e.preventDefault();
+                            adjustTimer(-1);
+                          }
+                        }}
+                        title="Decrease by 1 minute (hold for faster)"
+                      >
+                        -1M
+                      </button>
+                      <button
+                        type="button"
+                        className="island-timer-step font-dot text-widget-subtitle tracking-wider"
+                        disabled={timerRunning || timerDurationSecs >= MAX_TIMER_SECONDS}
+                        onPointerDown={(e) => startTimerHold(1, e)}
+                        onPointerUp={stopTimerHold}
+                        onPointerLeave={stopTimerHold}
+                        onPointerCancel={stopTimerHold}
+                        onKeyDown={(e) => {
+                          if (!timerRunning && (e.key === "Enter" || e.key === " ")) {
+                            e.preventDefault();
+                            adjustTimer(1);
+                          }
+                        }}
+                        title="Increase by 1 minute (hold for faster)"
+                      >
+                        +1M
+                      </button>
+                      <button
+                        type="button"
+                        className={`island-timer-toggle font-dot text-widget-subtitle tracking-wider ${
+                          timerRunning || timerFinished ? "is-active" : "text-theme-primary"
+                        }`}
+                        onClick={handleToggleTimer}
+                      >
+                        {timerRunning ? "PAUSE" : timerFinished ? "RESTART" : "START"}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`island-timer-progress ${
+                      timerRunning || timerFinished ? "is-running" : ""
+                    }`}
+                  >
+                    <div
+                      className="island-timer-progress-fill"
+                      style={{ width: `${timerProgressPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="island-actions flex items-center">
+                  {TIMER_PRESETS.map(({ minutes: mins, label }) => {
+                    const isSelected = timerDurationSecs === mins * 60;
+                    return (
+                      <button
+                        key={mins}
+                        type="button"
+                        onClick={() => handleSelectTimerPreset(mins)}
+                        className={`island-action-btn font-dot text-widget-subtitle tracking-wider ${
+                          isSelected ? "is-selected text-theme-primary" : "text-theme-muted"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>

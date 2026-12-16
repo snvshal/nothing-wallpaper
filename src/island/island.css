@@ -95,7 +95,8 @@
 }
 
 /* Compact playing pill contents (left thumbnail + right 3-bar waveform) */
-.island-playing-compact {
+.island-playing-compact,
+.island-timer-compact {
   position: absolute;
   inset: 0;
   padding: 0 calc(7px * var(--island-scale)) 0 calc(4px * var(--island-scale));
@@ -110,12 +111,39 @@
     transform 180ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
 }
 
-.island-pill.playing:not(.expanded) .island-playing-compact {
+.island-timer-compact {
+  padding: 0 calc(9px * var(--island-scale)) 0 calc(5px * var(--island-scale));
+  gap: calc(6px * var(--island-scale));
+}
+
+.island-pill.playing.is-audio-capsule:not(.expanded) .island-playing-compact,
+.island-pill.playing.is-timer-capsule:not(.expanded) .island-timer-compact {
   opacity: 1;
   transform: scale(1);
   transition:
     opacity 200ms ease 90ms,
     transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 50ms;
+}
+
+.island-timer-ring {
+  width: calc(20px * var(--island-scale));
+  height: calc(20px * var(--island-scale));
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+}
+
+.island-timer-ring-track {
+  fill: none;
+  stroke: var(--theme-border-widget);
+  stroke-width: 2.5;
+}
+
+.island-timer-ring-fill {
+  fill: none;
+  stroke: var(--color-nothing-widget-red);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 220ms linear;
 }
 
 .island-playing-thumb {
@@ -259,6 +287,10 @@
 
 .island-action-btn:active {
   transform: scale(0.95);
+}
+
+.island-action-btn.is-selected {
+  border-color: var(--theme-text-primary);
 }
 
 .island-action-btn.is-active {
@@ -616,4 +648,110 @@
 .island-note-input::-webkit-scrollbar-thumb {
   background: var(--theme-border-widget);
   border-radius: 9999px;
+}
+
+.island-timer {
+  gap: calc(12px * var(--island-scale));
+}
+
+.island-timer-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(10px * var(--island-scale));
+}
+
+.island-timer-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12px * var(--island-scale));
+}
+
+.island-timer-controls {
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--island-scale));
+  flex-shrink: 0;
+}
+
+.island-timer-step {
+  height: calc(28px * var(--island-scale));
+  padding: 0 calc(9px * var(--island-scale));
+  border-radius: 9999px;
+  border: 1px solid var(--theme-border-widget);
+  background: transparent;
+  color: var(--theme-text-secondary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.island-timer-step:hover:not(:disabled) {
+  border-color: var(--theme-text-primary);
+  color: var(--theme-text-primary);
+}
+
+.island-timer-step:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.island-timer-toggle {
+  height: calc(28px * var(--island-scale));
+  padding: 0 calc(14px * var(--island-scale));
+  border-radius: 9999px;
+  border: 1px solid var(--theme-border-widget);
+  background: transparent;
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 100ms ease;
+}
+
+.island-timer-toggle:hover {
+  border-color: var(--theme-text-primary);
+}
+
+.island-timer-toggle:active {
+  transform: scale(0.95);
+}
+
+.island-timer-toggle.is-active {
+  background-color: var(--color-nothing-widget-red);
+  border-color: var(--color-nothing-widget-red);
+  color: var(--color-nothing-white);
+}
+
+.island-timer-toggle.is-active:hover {
+  border-color: var(--color-nothing-widget-red);
+}
+
+.island-timer-progress {
+  width: calc(100% - 2px * var(--island-scale));
+  margin-left: calc(2px * var(--island-scale));
+  height: calc(2.5px * var(--island-scale));
+  border-radius: 9999px;
+  background-color: var(--theme-border-widget);
+  overflow: hidden;
+}
+
+.island-timer-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--theme-text-primary);
+  transition: width 220ms linear;
+}
+
+.island-timer-progress.is-running .island-timer-progress-fill {
+  background-color: var(--color-nothing-widget-red);
 }
