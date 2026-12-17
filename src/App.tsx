@@ -309,8 +309,14 @@ export default function App() {
     <div
       ref={containerRef}
       className="relative w-screen h-screen overflow-hidden text-theme-primary select-none"
-      style={bgStyle}
     >
+      {wallpaper !== "system" && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none z-0"
+          style={bgStyle}
+        />
+      )}
       {draggingId && (
         <div
           style={{

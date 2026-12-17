@@ -5,7 +5,7 @@ import { DEFAULT_UNIT, UNIT_OPTIONS } from "../lib/placement";
 import { isTauri } from "../lib/tauri";
 
 export type ThemeMode = "dark" | "light" | "system";
-export type SurfaceStyle = "solid" | "glass";
+export type SurfaceStyle = "solid" | "glass" | "liquid";
 export type TempUnit = "celsius" | "fahrenheit";
 
 export interface AppSettings {
@@ -132,7 +132,9 @@ export async function loadSettings(): Promise<AppSettings> {
       : DEFAULTS.theme;
   const storedSurface = await getValue<SurfaceStyle>("surfaceStyle");
   const surfaceStyle =
-    storedSurface === "glass" || storedSurface === "solid" ? storedSurface : DEFAULTS.surfaceStyle;
+    storedSurface === "glass" || storedSurface === "solid" || storedSurface === "liquid"
+      ? storedSurface
+      : DEFAULTS.surfaceStyle;
   const storedGlassOpacity = await getValue<number>("glassOpacity");
   const glassOpacity =
     typeof storedGlassOpacity === "number" && storedGlassOpacity >= 10 && storedGlassOpacity <= 80

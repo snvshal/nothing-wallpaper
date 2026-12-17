@@ -32,6 +32,12 @@
     border-color 180ms ease;
 }
 
+.island-pill:not(.playing):not(.expanded) {
+  background-image: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Compact iOS-style capsule shown while audio is playing */
 .island-pill.playing {
   margin-top: calc(6px * var(--island-scale));

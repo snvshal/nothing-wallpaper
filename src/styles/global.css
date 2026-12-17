@@ -130,10 +130,40 @@
   --theme-border-widget: color-mix(in srgb, var(--color-nothing-black) 10%, transparent);
 }
 
+:root[data-surface="liquid"],
+[data-theme="dark"][data-surface="liquid"] {
+  --theme-bg-widget: color-mix(in srgb, var(--color-nothing-white) 10%, transparent);
+  --theme-widget-backdrop: blur(18px) saturate(190%) brightness(1.08) url(#liquid-refract);
+  --theme-sheen-dome: color-mix(in srgb, var(--color-nothing-white) 22%, transparent);
+  --theme-sheen-bounce: color-mix(in srgb, var(--color-nothing-white) 10%, transparent);
+  --theme-sheen-highlight: color-mix(in srgb, var(--color-nothing-white) 26%, transparent);
+  --theme-sheen-shade: color-mix(in srgb, var(--color-nothing-black) 16%, transparent);
+  --theme-widget-sheen:
+    radial-gradient(110% 55% at 18% -5%, var(--theme-sheen-dome), transparent 58%),
+    radial-gradient(85% 50% at 92% 108%, var(--theme-sheen-bounce), transparent 60%),
+    linear-gradient(145deg, var(--theme-sheen-highlight), transparent 46%, var(--theme-sheen-shade));
+}
+
+[data-theme="light"][data-surface="liquid"] {
+  --theme-bg-widget: color-mix(in srgb, var(--color-nothing-white) 16%, transparent);
+  --theme-widget-backdrop: blur(18px) saturate(190%) url(#liquid-refract);
+  --theme-sheen-dome: color-mix(in srgb, var(--color-nothing-white) 30%, transparent);
+  --theme-sheen-bounce: color-mix(in srgb, var(--color-nothing-white) 24%, transparent);
+  --theme-sheen-highlight: color-mix(in srgb, var(--color-nothing-white) 46%, transparent);
+  --theme-sheen-shade: color-mix(in srgb, var(--color-nothing-black) 10%, transparent);
+}
+
 @utility bg-widget-surface {
   background-color: var(--theme-bg-widget);
-  backdrop-filter: var(--theme-widget-backdrop, none);
+  background-image: var(--theme-widget-sheen, none);
   -webkit-backdrop-filter: var(--theme-widget-backdrop, none);
+  backdrop-filter: var(--theme-widget-backdrop, none);
+}
+
+/* Liquid Glass drops the shared hairline border; drag feedback stays red. */
+[data-surface="liquid"] [data-widget-id]:not(.border-nothing-widget-red),
+[data-surface="liquid"] .island-pill:not(.border-nothing-widget-red) {
+  border-color: transparent;
 }
 
 @utility bg-theme-primary {

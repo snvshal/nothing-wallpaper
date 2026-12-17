@@ -15,7 +15,7 @@ Slowly rotating dot-matrix globe with a marker at the configured Weather city.
 
 ## Layout
 
-The WebGL canvas fills the circular widget inside the shared 1px border. The globe uses scale `1.24`, so the sphere reaches the widget edge without inner padding. The canvas is masked at the sphere edge so Cobe's glow does not add a halo. The widget surface is transparent, leaving the desktop visible around the globe; solid and Frosted Glass surface settings do not apply. There are no labels, controls, or captions.
+The WebGL canvas fills the circular widget inside the shared 1px border (hidden in Liquid Glass mode, like other widget cards). The globe uses scale `1.24`, so the sphere reaches the widget edge without inner padding. The canvas is masked at the sphere edge so Cobe's glow does not add a halo. The widget surface is transparent, leaving the desktop visible around the globe; solid, Frosted Glass, and Liquid Glass surface settings do not apply. There are no labels, controls, or captions.
 
 ## Rendering
 

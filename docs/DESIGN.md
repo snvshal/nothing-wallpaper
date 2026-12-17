@@ -43,16 +43,17 @@ The wallpaper and settings applications support three theme preferences (`dark`,
 
 Theme switching is mediated via semantic CSS variables at `:root` / `[data-theme="dark"]` and `[data-theme="light"]` (`--theme-bg-widget`, `--theme-text-primary`, `--theme-text-secondary`, `--theme-border-widget`, etc.). Signature red accents remain consistently active in both modes.
 
-### Widget Surface Styles (Solid & Frosted Glass)
+### Widget Surface Styles (Solid, Frosted Glass & Liquid Glass)
 
-The wallpaper supports two surface material styles (`solid`, `glass`):
+The wallpaper supports three surface material styles (`solid`, `glass`, `liquid`):
 
 - **Solid**: Traditional high-contrast Nothing OS opaque widget cards (`#000000` in dark mode, `#FFFFFF` in light mode).
 - **Frosted Glass**: Translucent acrylic cards inspired by Nothing transparent hardware (`rgba` alpha transparency + `backdrop-filter: blur(28px)`), allowing wallpaper artwork to softly blur through the cards while preserving sharp border geometry and high-contrast typography. Features a user-configurable opacity slider (10% to 80%, default 35%) mapped to `--glass-opacity`.
+- **Liquid Glass**: Translucent glass background (`10%` white + `blur(18px) saturate(190%) brightness(1.08)` in dark mode; `16%` white + `blur(18px) saturate(190%)` in light mode) with top/bottom radial catch-lights and a diagonal sheen (`--theme-widget-sheen`), followed by a smoothed inline SVG `feTurbulence` + `feDisplacementMap` refraction filter (`#liquid-refract`) for WebView2/Chromium. Liquid Glass hides the shared 1px border on widget cards and the island pill (drag feedback stays red); other surfaces keep their borders.
 
 ### Rules
 
-- No gradients on any element
+- No gradients on any element except the Liquid Glass surface sheen (`--theme-widget-sheen`)
 - No drop shadows
 - No colour fills on graphic elements
 - Black and white only for text and backgrounds
@@ -248,7 +249,7 @@ This ensures widgets maintain proportions when size changes.
 
 - Apply colour fills to graphic elements
 - Use drop shadows on any graphic element
-- Use gradients anywhere
+- Use gradients outside the Liquid Glass surface sheen
 - Alter the established layout / grid
 - Increase logotype size beyond its column width
 - Change the placement of additional / partner logotypes
@@ -263,6 +264,7 @@ This ensures widgets maintain proportions when size changes.
 | Background           | `background.png` image          | Original generated artwork at 3840×2160 — black + dot grid                |
 | Widget border-radius | `16px`                          | Intentional deviation — matches Nothing card spec                         |
 | Clock widget         | Circular with hands             | Nothing Phone lockscreen inspired; digital time is a separate 9x4 capsule |
-| Globe widget         | Transparent surface             | Full-bleed globe keeps the shared 1px border; Cobe glow is masked         |
+| Globe widget         | Transparent surface             | Full-bleed globe; border hidden in Liquid Glass; Cobe glow masked         |
 | Widget background    | `bg-nothing-black` (pure black) | Compliant with Nothing spec                                               |
+| Liquid Glass sheen   | Monochrome background sheen     | Dual radial catch-lights + diagonal sheen; SVG refraction; border hidden  |
 | All sizing           | Relative (`--widget-size`)      | Scales with widget — no fixed pixel sizes                                 |

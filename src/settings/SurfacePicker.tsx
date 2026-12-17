@@ -10,6 +10,7 @@ interface SurfacePickerProps {
 const SURFACE_OPTIONS: { id: SurfaceStyle; label: string }[] = [
   { id: "solid", label: "Solid" },
   { id: "glass", label: "Frosted Glass" },
+  { id: "liquid", label: "Liquid Glass" },
 ];
 
 export default function SurfacePicker({

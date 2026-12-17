@@ -183,7 +183,7 @@ export default function MusicWidget() {
       <div className="flex-1 h-full flex flex-col items-center justify-between min-w-0 overflow-hidden text-center">
         {/* Top: Square Album Cover Art */}
         <div
-          className="rounded-none border border-widget-subtle overflow-hidden flex-shrink-0 bg-widget-surface flex items-center justify-center"
+          className="rounded-none border border-widget-subtle overflow-hidden flex-shrink-0 flex items-center justify-center"
           style={{
             width: "calc(var(--unit) * 3.0)",
             height: "calc(var(--unit) * 3.0)",
@@ -196,7 +196,7 @@ export default function MusicWidget() {
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-widget-surface p-1">
+            <div className="w-full h-full flex items-center justify-center p-1">
               <span
                 className="font-dot text-theme-muted leading-none font-bold"
                 style={{ fontSize: "calc(var(--unit) * 0.85)" }}
