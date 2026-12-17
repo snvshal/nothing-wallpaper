@@ -263,8 +263,7 @@
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
-    color 150ms ease,
-    transform 100ms ease;
+    color 150ms ease;
 }
 
 .island-action-btn svg {
@@ -285,12 +284,12 @@
   border-color: var(--theme-text-primary);
 }
 
-.island-action-btn:active {
-  transform: scale(0.95);
-}
-
 .island-action-btn.is-selected {
   border-color: var(--theme-text-primary);
+}
+
+.island-action-btn:active {
+  border-color: var(--color-nothing-widget-red);
 }
 
 .island-action-btn.is-active {
@@ -517,6 +516,10 @@
   border-color: var(--theme-text-primary);
 }
 
+.island-page-dot:active {
+  border-color: var(--color-nothing-widget-red);
+}
+
 .island-page-dot.is-active {
   width: calc(14px * var(--island-scale));
   background-color: var(--theme-text-primary);
@@ -537,10 +540,15 @@
   color: var(--theme-text-muted);
   cursor: pointer;
   padding: 0;
+  transition: color 150ms ease;
 }
 
 .island-clipboard-clear:hover {
   color: var(--theme-text-primary);
+}
+
+.island-clipboard-clear:active {
+  color: var(--color-nothing-widget-red);
 }
 
 .island-clipboard-list {
@@ -567,10 +575,15 @@
   gap: 8px;
   cursor: pointer;
   text-align: left;
+  transition: border-color 150ms ease;
 }
 
 .island-clipboard-item:hover {
   border-color: var(--theme-text-primary);
+}
+
+.island-clipboard-item:active {
+  border-color: var(--color-nothing-widget-red);
 }
 
 .island-clipboard-item.is-copied {
@@ -703,6 +716,10 @@
   color: var(--theme-text-primary);
 }
 
+.island-timer-step:active:not(:disabled) {
+  border-color: var(--color-nothing-widget-red);
+}
+
 .island-timer-step:disabled {
   opacity: 0.3;
   cursor: not-allowed;
@@ -719,8 +736,7 @@
   transition:
     background-color 150ms ease,
     border-color 150ms ease,
-    color 150ms ease,
-    transform 100ms ease;
+    color 150ms ease;
 }
 
 .island-timer-toggle:hover {
@@ -728,7 +744,7 @@
 }
 
 .island-timer-toggle:active {
-  transform: scale(0.95);
+  border-color: var(--color-nothing-widget-red);
 }
 
 .island-timer-toggle.is-active {

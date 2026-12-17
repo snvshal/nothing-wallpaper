@@ -78,7 +78,7 @@ export default function BluetoothWidget() {
         type="button"
         onClick={handleToggle}
         aria-label={`Toggle Bluetooth: currently ${displayName}`}
-        className={`w-full h-full flex items-center justify-center cursor-pointer outline-none p-0 rounded-full active:scale-90 transition-all duration-200 ${
+        className={`w-full h-full flex items-center justify-center cursor-pointer outline-none p-0 rounded-full transition-colors duration-200 ${
           status.enabled
             ? "bg-nothing-widget-red text-white"
             : "bg-transparent text-theme-secondary hover:text-theme-primary"

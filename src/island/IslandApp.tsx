@@ -1346,7 +1346,7 @@ export default function IslandApp() {
                         disabled={!hasActiveMedia && isTauri}
                         aria-label="Previous Track"
                         title="Previous Track"
-                        className="island-media-btn flex items-center justify-center bg-transparent border-none outline-none cursor-pointer text-theme-primary hover:text-nothing-widget-red active:scale-90 transition-colors transition-transform duration-150 disabled:opacity-25 disabled:cursor-not-allowed"
+                        className="island-media-btn flex items-center justify-center bg-transparent border-none outline-none cursor-pointer text-theme-primary hover:text-nothing-widget-red transition-colors duration-150 disabled:opacity-25 disabled:cursor-not-allowed"
                       >
                         <svg viewBox="0 0 24 24" fill="currentColor">
                           <path d="M12 5L3.5 12l8.5 7V5zm6.5 0L10 12l8.5 7V5z" />
@@ -1359,7 +1359,7 @@ export default function IslandApp() {
                         disabled={!hasActiveMedia && isTauri}
                         aria-label={media.is_playing ? "Pause" : "Play"}
                         title={media.is_playing ? "Pause" : "Play"}
-                        className={`island-media-btn flex items-center justify-center bg-transparent border-none outline-none cursor-pointer active:scale-90 transition-colors duration-200 disabled:opacity-25 disabled:cursor-not-allowed ${
+                        className={`island-media-btn flex items-center justify-center bg-transparent border-none outline-none cursor-pointer transition-colors duration-200 disabled:opacity-25 disabled:cursor-not-allowed ${
                           media.is_playing
                             ? "text-nothing-widget-red"
                             : "text-theme-primary hover:text-nothing-widget-red"
@@ -1382,7 +1382,7 @@ export default function IslandApp() {
                         disabled={!hasActiveMedia && isTauri}
                         aria-label="Next Track"
                         title="Next Track"
-                        className="island-media-btn flex items-center justify-center bg-transparent border-none outline-none cursor-pointer text-theme-primary hover:text-nothing-widget-red active:scale-90 transition-colors transition-transform duration-150 disabled:opacity-25 disabled:cursor-not-allowed"
+                        className="island-media-btn flex items-center justify-center bg-transparent border-none outline-none cursor-pointer text-theme-primary hover:text-nothing-widget-red transition-colors duration-150 disabled:opacity-25 disabled:cursor-not-allowed"
                       >
                         <svg viewBox="0 0 24 24" fill="currentColor">
                           <path d="M5.5 5L14 12 5.5 19V5zm6.5 0L20.5 12 12 19V5z" />

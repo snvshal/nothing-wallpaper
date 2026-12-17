@@ -236,7 +236,7 @@ export default function MusicWidget() {
             onClick={handlePrev}
             disabled={!hasActiveMedia}
             aria-label="Previous Track"
-            className="p-0 border-none bg-transparent outline-none cursor-pointer text-theme-primary hover:text-nothing-widget-red active:scale-90 transition-colors transition-transform duration-150 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center"
+            className="p-0 border-none bg-transparent outline-none cursor-pointer text-theme-primary hover:text-nothing-widget-red transition-colors duration-150 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center"
             title="Previous Track"
             style={{
               width: "calc(var(--unit) * 1.15)",
@@ -254,7 +254,7 @@ export default function MusicWidget() {
             onClick={handleToggle}
             disabled={!hasActiveMedia}
             aria-label={media.is_playing ? "Pause" : "Play"}
-            className={`p-0 border-none bg-transparent outline-none cursor-pointer active:scale-90 transition-colors duration-200 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center ${
+            className={`p-0 border-none bg-transparent outline-none cursor-pointer transition-colors duration-200 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center ${
               media.is_playing
                 ? "text-nothing-widget-red"
                 : "text-theme-primary hover:text-nothing-widget-red"
@@ -288,7 +288,7 @@ export default function MusicWidget() {
             onClick={handleNext}
             disabled={!hasActiveMedia}
             aria-label="Next Track"
-            className="p-0 border-none bg-transparent outline-none cursor-pointer text-theme-primary hover:text-nothing-widget-red active:scale-90 transition-colors transition-transform duration-150 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center"
+            className="p-0 border-none bg-transparent outline-none cursor-pointer text-theme-primary hover:text-nothing-widget-red transition-colors duration-150 disabled:opacity-25 disabled:cursor-not-allowed flex items-center justify-center"
             title="Next Track"
             style={{
               width: "calc(var(--unit) * 1.15)",

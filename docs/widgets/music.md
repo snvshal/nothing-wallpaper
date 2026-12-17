@@ -44,15 +44,15 @@ Two-column widescreen Hi-Fi deck layout:
 
 ### Stacked Deck & Playback Controls (Right Column)
 
-| Property    | Value                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------- |
-| Album Cover | Real square album artwork stream with 0 radius (or Nothing NDot `(•)` fallback)                |
-| Track Title | Song or video title in `font-body` (Google Sans Code)                                          |
-| Artist Name | Artist / Channel name in `font-dot` (Doto)                                                     |
-| Prev Button | Lightly merged double arrow seeking -5s (`invoke("seek_media", { deltaSeconds: -5 })`)         |
-| Play/Pause  | Single-path vector morphing transition (`invoke("toggle_media_playback")`)                     |
-| Next Button | Lightly merged double arrow seeking +5s (`invoke("seek_media", { deltaSeconds: 5 })`)          |
-| Micro-UI    | Controls use theme tokens (`text-theme-primary hover:text-nothing-widget-red active:scale-90`) |
+| Property    | Value                                                                                           |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| Album Cover | Real square album artwork stream with 0 radius (or Nothing NDot `(•)` fallback)                 |
+| Track Title | Song or video title in `font-body` (Google Sans Code)                                           |
+| Artist Name | Artist / Channel name in `font-dot` (Doto)                                                      |
+| Prev Button | Lightly merged double arrow seeking -5s (`invoke("seek_media", { deltaSeconds: -5 })`)          |
+| Play/Pause  | Single-path vector morphing transition (`invoke("toggle_media_playback")`)                      |
+| Next Button | Lightly merged double arrow seeking +5s (`invoke("seek_media", { deltaSeconds: 5 })`)           |
+| Micro-UI    | Controls use theme tokens (`text-theme-primary hover:text-nothing-widget-red`, static on click) |
 
 ## Behaviour
 

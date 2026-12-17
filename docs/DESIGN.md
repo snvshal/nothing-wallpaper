@@ -57,6 +57,7 @@ The wallpaper supports two surface material styles (`solid`, `glass`):
 - No colour fills on graphic elements
 - Black and white only for text and backgrounds
 - Accent colours only for interactive/highlighted elements
+- Keep buttons static on click (no press/scale animation transitions)
 
 ## Typography
 
