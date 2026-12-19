@@ -38,6 +38,37 @@
   backdrop-filter: none;
 }
 
+/* Because the island sits in its own transparent window, CSS backdrop-filter
+   cannot sample apps behind it; give glass modes a slightly denser tint so
+   the island matches the visual weight of the desktop widgets. */
+[data-theme="dark"][data-surface="glass"] .island-pill.playing,
+[data-theme="dark"][data-surface="glass"] .island-pill.expanded {
+  --theme-bg-widget: color-mix(
+    in srgb,
+    var(--color-nothing-black) min(88%, calc(var(--glass-opacity, 35%) + 32%)),
+    transparent
+  );
+}
+
+[data-theme="light"][data-surface="glass"] .island-pill.playing,
+[data-theme="light"][data-surface="glass"] .island-pill.expanded {
+  --theme-bg-widget: color-mix(
+    in srgb,
+    var(--color-nothing-white) min(90%, calc(var(--glass-opacity, 35%) + 32%)),
+    transparent
+  );
+}
+
+[data-theme="dark"][data-surface="liquid"] .island-pill.playing,
+[data-theme="dark"][data-surface="liquid"] .island-pill.expanded {
+  --theme-bg-widget: color-mix(in srgb, var(--color-nothing-black) 58%, transparent);
+}
+
+[data-theme="light"][data-surface="liquid"] .island-pill.playing,
+[data-theme="light"][data-surface="liquid"] .island-pill.expanded {
+  --theme-bg-widget: color-mix(in srgb, var(--color-nothing-white) 72%, transparent);
+}
+
 /* Compact iOS-style capsule shown while audio is playing */
 .island-pill.playing {
   margin-top: calc(6px * var(--island-scale));

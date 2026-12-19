@@ -132,38 +132,55 @@
 
 :root[data-surface="liquid"],
 [data-theme="dark"][data-surface="liquid"] {
-  --theme-bg-widget: color-mix(in srgb, var(--color-nothing-white) 10%, transparent);
-  --theme-widget-backdrop: blur(18px) saturate(190%) brightness(1.08) url(#liquid-refract);
-  --theme-sheen-dome: color-mix(in srgb, var(--color-nothing-white) 22%, transparent);
+  --theme-bg-widget: color-mix(in srgb, var(--color-nothing-black) 28%, transparent);
+  --theme-widget-backdrop: url(#liquid-refract) blur(3.5px) saturate(175%) contrast(1.08)
+    brightness(1.08);
+  --theme-border-widget: color-mix(in srgb, var(--color-nothing-white) 16%, transparent);
+  --theme-sheen-dome: color-mix(in srgb, var(--color-nothing-white) 18%, transparent);
+  --theme-sheen-crown: color-mix(in srgb, var(--color-nothing-white) 10%, transparent);
   --theme-sheen-bounce: color-mix(in srgb, var(--color-nothing-white) 10%, transparent);
-  --theme-sheen-highlight: color-mix(in srgb, var(--color-nothing-white) 26%, transparent);
-  --theme-sheen-shade: color-mix(in srgb, var(--color-nothing-black) 16%, transparent);
+  --theme-sheen-sweep: color-mix(in srgb, var(--color-nothing-white) 7%, transparent);
+  --theme-sheen-depth: color-mix(in srgb, var(--color-nothing-black) 16%, transparent);
   --theme-widget-sheen:
-    radial-gradient(110% 55% at 18% -5%, var(--theme-sheen-dome), transparent 58%),
-    radial-gradient(85% 50% at 92% 108%, var(--theme-sheen-bounce), transparent 60%),
-    linear-gradient(145deg, var(--theme-sheen-highlight), transparent 46%, var(--theme-sheen-shade));
+    linear-gradient(180deg, var(--theme-sheen-crown) 0%, transparent 18%),
+    radial-gradient(95% 42% at 22% -4%, var(--theme-sheen-dome), transparent 62%),
+    radial-gradient(80% 42% at 88% 106%, var(--theme-sheen-bounce), transparent 58%),
+    linear-gradient(
+      155deg,
+      var(--theme-sheen-sweep) 0%,
+      transparent 34%,
+      var(--theme-sheen-depth) 100%
+    );
 }
 
 [data-theme="light"][data-surface="liquid"] {
-  --theme-bg-widget: color-mix(in srgb, var(--color-nothing-white) 16%, transparent);
-  --theme-widget-backdrop: blur(18px) saturate(190%) url(#liquid-refract);
-  --theme-sheen-dome: color-mix(in srgb, var(--color-nothing-white) 30%, transparent);
-  --theme-sheen-bounce: color-mix(in srgb, var(--color-nothing-white) 24%, transparent);
-  --theme-sheen-highlight: color-mix(in srgb, var(--color-nothing-white) 46%, transparent);
-  --theme-sheen-shade: color-mix(in srgb, var(--color-nothing-black) 10%, transparent);
+  --theme-bg-widget: color-mix(in srgb, var(--color-nothing-white) 38%, transparent);
+  --theme-widget-backdrop: url(#liquid-refract) blur(3.5px) saturate(180%) contrast(1.05)
+    brightness(1.04);
+  --theme-border-widget: color-mix(in srgb, var(--color-nothing-black) 12%, transparent);
+  --theme-text-secondary: color-mix(in srgb, var(--color-nothing-black) 78%, transparent);
+  --theme-text-muted: color-mix(in srgb, var(--color-nothing-black) 72%, transparent);
+  --theme-sheen-dome: color-mix(in srgb, var(--color-nothing-white) 48%, transparent);
+  --theme-sheen-crown: color-mix(in srgb, var(--color-nothing-white) 30%, transparent);
+  --theme-sheen-bounce: color-mix(in srgb, var(--color-nothing-white) 30%, transparent);
+  --theme-sheen-sweep: color-mix(in srgb, var(--color-nothing-white) 24%, transparent);
+  --theme-sheen-depth: color-mix(in srgb, var(--color-nothing-black) 6%, transparent);
+}
+
+/* Liquid Glass hides only the outer border while keeping --theme-border-widget
+   intact for dot matrices and inner controls (and red drag feedback). */
+[data-surface="liquid"] .bg-widget-surface[data-widget-id]:not(.border-nothing-widget-red),
+[data-surface="liquid"] .island-pill.playing,
+[data-surface="liquid"] .island-pill.expanded {
+  border-color: transparent;
 }
 
 @utility bg-widget-surface {
   background-color: var(--theme-bg-widget);
   background-image: var(--theme-widget-sheen, none);
+  background-clip: padding-box;
   -webkit-backdrop-filter: var(--theme-widget-backdrop, none);
   backdrop-filter: var(--theme-widget-backdrop, none);
-}
-
-/* Liquid Glass drops the shared hairline border; drag feedback stays red. */
-[data-surface="liquid"] [data-widget-id]:not(.border-nothing-widget-red),
-[data-surface="liquid"] .island-pill:not(.border-nothing-widget-red) {
-  border-color: transparent;
 }
 
 @utility bg-theme-primary {

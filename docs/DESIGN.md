@@ -49,7 +49,7 @@ The wallpaper supports three surface material styles (`solid`, `glass`, `liquid`
 
 - **Solid**: Traditional high-contrast Nothing OS opaque widget cards (`#000000` in dark mode, `#FFFFFF` in light mode).
 - **Frosted Glass**: Translucent acrylic cards inspired by Nothing transparent hardware (`rgba` alpha transparency + `backdrop-filter: blur(28px)`), allowing wallpaper artwork to softly blur through the cards while preserving sharp border geometry and high-contrast typography. Features a user-configurable opacity slider (10% to 80%, default 35%) mapped to `--glass-opacity`.
-- **Liquid Glass**: Translucent glass background (`10%` white + `blur(18px) saturate(190%) brightness(1.08)` in dark mode; `16%` white + `blur(18px) saturate(190%)` in light mode) with top/bottom radial catch-lights and a diagonal sheen (`--theme-widget-sheen`), followed by a smoothed inline SVG `feTurbulence` + `feDisplacementMap` refraction filter (`#liquid-refract`) for WebView2/Chromium. Liquid Glass hides the shared 1px border on widget cards and the island pill (drag feedback stays red); other surfaces keep their borders.
+- **Liquid Glass**: Crystal-clear smoked/quartz glass (`28%` black + `url(#liquid-refract) blur(3.5px) saturate(175%) contrast(1.08) brightness(1.08)` in dark mode; `38%` white + `url(#liquid-refract) blur(3.5px) saturate(180%) contrast(1.05) brightness(1.04)` in light mode). Runs a rounded-rect convex meniscus SVG displacement map (`#liquid-refract`) _before_ blur so wallpaper details curve cleanly around the rim while the flat center stays sharp for typography. Layered monochrome specular sheen (`--theme-widget-sheen`) is clipped to `padding-box`. Hides only the outer border (`border-color: transparent`) on glass widgets and the active Dynamic Island (drag feedback stays Widget Red and Globe stays unchanged), while keeping `--theme-border-widget` intact for dot matrices and inner controls. Light mode slightly darkens `--theme-text-secondary` / `--theme-text-muted` for legibility. Because the Dynamic Island renders in its own transparent window (where CSS `backdrop-filter` cannot sample apps behind it), Frosted Glass (`+32%`, capped at `88%` dark / `90%` light) and Liquid Glass (`58%` black dark / `72%` white light) apply a slightly denser tint on the island pill.
 
 ### Rules
 
@@ -264,7 +264,7 @@ This ensures widgets maintain proportions when size changes.
 | Background           | `background.png` image          | Original generated artwork at 3840×2160 — black + dot grid                |
 | Widget border-radius | `16px`                          | Intentional deviation — matches Nothing card spec                         |
 | Clock widget         | Circular with hands             | Nothing Phone lockscreen inspired; digital time is a separate 9x4 capsule |
-| Globe widget         | Transparent surface             | Full-bleed globe; border hidden in Liquid Glass; Cobe glow masked         |
+| Globe widget         | Transparent surface             | Full-bleed globe keeps the shared 1px border; Cobe glow masked            |
 | Widget background    | `bg-nothing-black` (pure black) | Compliant with Nothing spec                                               |
-| Liquid Glass sheen   | Monochrome background sheen     | Dual radial catch-lights + diagonal sheen; SVG refraction; border hidden  |
+| Liquid Glass sheen   | Monochrome background sheen     | Meniscus SVG lens refraction before blur + layered catch-lights           |
 | All sizing           | Relative (`--widget-size`)      | Scales with widget — no fixed pixel sizes                                 |
