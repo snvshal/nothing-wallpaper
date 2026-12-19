@@ -1,19 +1,30 @@
+import type { IslandSurface } from "./settings-store";
+
 interface DynamicIslandSettingsProps {
   enabled: boolean;
   liveAudio: boolean;
   liveTimer: boolean;
+  surface: IslandSurface;
   onToggle: (enabled: boolean) => void;
   onToggleLiveAudio: (enabled: boolean) => void;
   onToggleLiveTimer: (enabled: boolean) => void;
+  onSelectSurface: (surface: IslandSurface) => void;
 }
+
+const ISLAND_SURFACE_OPTIONS: { id: IslandSurface; label: string }[] = [
+  { id: "match", label: "Match Widgets" },
+  { id: "solid", label: "Solid" },
+];
 
 export default function DynamicIslandSettings({
   enabled,
   liveAudio,
   liveTimer,
+  surface,
   onToggle,
   onToggleLiveAudio,
   onToggleLiveTimer,
+  onSelectSurface,
 }: DynamicIslandSettingsProps) {
   return (
     <div className="settings-section">
@@ -78,7 +89,27 @@ export default function DynamicIslandSettings({
         )}
       </div>
       {enabled && (
-        <div className="settings-hint">Hover the island and press Shift+Tab to cycle tabs.</div>
+        <>
+          <div className="island-surface-control">
+            <span className="widget-label" id="dynamic-island-surface-label">
+              Island Surface
+            </span>
+            <div className="theme-grid" role="group" aria-labelledby="dynamic-island-surface-label">
+              {ISLAND_SURFACE_OPTIONS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`theme-mode-btn ${surface === id ? "active" : ""}`}
+                  aria-pressed={surface === id}
+                  onClick={() => onSelectSurface(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="settings-hint">Hover the island and press Shift+Tab to cycle tabs.</div>
+        </>
       )}
     </div>
   );

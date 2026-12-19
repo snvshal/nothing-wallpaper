@@ -393,12 +393,14 @@ export default function IslandApp() {
   useTheme(settings?.theme ?? "dark");
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-surface", settings?.surfaceStyle ?? "solid");
+    const effectiveSurface =
+      settings?.dynamicIslandSurface === "solid" ? "solid" : (settings?.surfaceStyle ?? "solid");
+    document.documentElement.setAttribute("data-surface", effectiveSurface);
     document.documentElement.style.setProperty(
       "--glass-opacity",
       `${settings?.glassOpacity ?? 35}%`,
     );
-  }, [settings?.surfaceStyle, settings?.glassOpacity]);
+  }, [settings?.dynamicIslandSurface, settings?.surfaceStyle, settings?.glassOpacity]);
 
   useEffect(() => {
     const scale = getIslandScale(unit);

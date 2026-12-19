@@ -194,9 +194,11 @@ export default function SettingsApp() {
             enabled={settings.dynamicIsland}
             liveAudio={settings.dynamicIslandLiveAudio ?? true}
             liveTimer={settings.dynamicIslandLiveTimer ?? true}
+            surface={settings.dynamicIslandSurface ?? "match"}
             onToggle={toggleDynamicIsland}
             onToggleLiveAudio={(dynamicIslandLiveAudio) => update({ dynamicIslandLiveAudio })}
             onToggleLiveTimer={(dynamicIslandLiveTimer) => update({ dynamicIslandLiveTimer })}
+            onSelectSurface={(dynamicIslandSurface) => update({ dynamicIslandSurface })}
           />
 
           <StartupSettings />

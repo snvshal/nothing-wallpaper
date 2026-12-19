@@ -6,6 +6,7 @@ import { isTauri } from "../lib/tauri";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type SurfaceStyle = "solid" | "glass" | "liquid";
+export type IslandSurface = "match" | "solid";
 export type TempUnit = "celsius" | "fahrenheit";
 
 export interface AppSettings {
@@ -21,6 +22,7 @@ export interface AppSettings {
   dynamicIsland: boolean;
   dynamicIslandLiveAudio: boolean;
   dynamicIslandLiveTimer: boolean;
+  dynamicIslandSurface: IslandSurface;
 }
 
 const DEFAULTS: AppSettings = {
@@ -51,6 +53,7 @@ const DEFAULTS: AppSettings = {
   dynamicIsland: false,
   dynamicIslandLiveAudio: true,
   dynamicIslandLiveTimer: true,
+  dynamicIslandSurface: "match",
 };
 
 const tauriStore = isTauri
@@ -155,6 +158,11 @@ export async function loadSettings(): Promise<AppSettings> {
   const storedLiveTimer = await getValue<boolean>("dynamicIslandLiveTimer");
   const dynamicIslandLiveTimer =
     typeof storedLiveTimer === "boolean" ? storedLiveTimer : DEFAULTS.dynamicIslandLiveTimer;
+  const storedIslandSurface = await getValue<IslandSurface>("dynamicIslandSurface");
+  const dynamicIslandSurface =
+    storedIslandSurface === "solid" || storedIslandSurface === "match"
+      ? storedIslandSurface
+      : DEFAULTS.dynamicIslandSurface;
   return {
     wallpaper,
     widgets,
@@ -168,6 +176,7 @@ export async function loadSettings(): Promise<AppSettings> {
     dynamicIsland,
     dynamicIslandLiveAudio,
     dynamicIslandLiveTimer,
+    dynamicIslandSurface,
   };
 }
 
@@ -184,5 +193,6 @@ export async function saveSettings(settings: AppSettings): Promise<void> {
   await setValue("dynamicIsland", settings.dynamicIsland);
   await setValue("dynamicIslandLiveAudio", settings.dynamicIslandLiveAudio);
   await setValue("dynamicIslandLiveTimer", settings.dynamicIslandLiveTimer);
+  await setValue("dynamicIslandSurface", settings.dynamicIslandSurface);
   if (isTauri) await emit("settings-changed", settings);
 }

@@ -546,6 +546,12 @@ body {
   color: var(--theme-text-muted);
 }
 
+.island-surface-control {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 /* Widget toggles */
 .widget-list {
   display: grid;

@@ -5,6 +5,7 @@ An optional floating top-of-screen overlay (separate Tauri window) that shows a 
 ## Behavior
 
 - Disabled by default (`dynamicIsland: false` in settings defaults).
+- Surface override: `dynamicIslandSurface` (`"match"` default to follow `surfaceStyle`, or `"solid"` to keep the island opaque over open apps while widgets stay Frosted/Liquid Glass). Shown under **Dynamic Island** settings when enabled.
 - When enabled, a transparent always-on-top island window is shown at the top-center of the primary monitor.
 - Collapsed state: thin pill, or compact `30px` live capsule when active (Timer capsule shows a red progress ring + remaining time when `Live Timer Capsule` is enabled, `dynamicIslandLiveTimer: true` by default; Audio capsule shows thumbnail + waveform when `Live Audio Capsule` is enabled, `dynamicIslandLiveAudio: true` by default). Priority when multiple are active: completed Timer (`DONE`, auto-hides after the ~10s alert) > playing Audio > running Timer. If the corresponding live capsule setting is disabled while active, the resting `6px` top line indicator highlights in Widget Red.
 - Hovering the collapsed hit area expands the island; leaving the expanded hit area collapses it.
