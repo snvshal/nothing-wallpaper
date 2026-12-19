@@ -539,6 +539,13 @@ body {
   white-space: nowrap;
 }
 
+.settings-hint {
+  font-family: "Google Sans Code", monospace;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--theme-text-muted);
+}
+
 /* Widget toggles */
 .widget-list {
   display: grid;

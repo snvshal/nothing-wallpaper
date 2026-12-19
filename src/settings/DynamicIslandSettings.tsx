@@ -77,6 +77,9 @@ export default function DynamicIslandSettings({
           </>
         )}
       </div>
+      {enabled && (
+        <div className="settings-hint">Hover the island and press Shift+Tab to cycle tabs.</div>
+      )}
     </div>
   );
 }
