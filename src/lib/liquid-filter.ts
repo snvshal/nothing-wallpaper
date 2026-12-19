@@ -63,7 +63,7 @@ function buildMeniscusMapUrl(): string {
       }
 
       const t = depth / BEZEL_DEPTH;
-      // Gentle outer feather keeps the 1px border free of seams; quartic drop
+      // Gentle outer feather keeps the 1px border free of seams; quadratic drop
       // concentrates optical curvature along the bevel and flattens the center.
       const mag = smoothstep(0, 0.035, t) * Math.pow(1 - t, 2.0);
       if (mag > maxMag) maxMag = mag;
