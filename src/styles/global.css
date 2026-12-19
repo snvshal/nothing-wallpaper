@@ -158,8 +158,6 @@
   --theme-widget-backdrop: url(#liquid-refract) blur(3.5px) saturate(180%) contrast(1.05)
     brightness(1.04);
   --theme-border-widget: color-mix(in srgb, var(--color-nothing-black) 12%, transparent);
-  --theme-text-secondary: color-mix(in srgb, var(--color-nothing-black) 78%, transparent);
-  --theme-text-muted: color-mix(in srgb, var(--color-nothing-black) 72%, transparent);
   --theme-sheen-dome: color-mix(in srgb, var(--color-nothing-white) 48%, transparent);
   --theme-sheen-crown: color-mix(in srgb, var(--color-nothing-white) 30%, transparent);
   --theme-sheen-bounce: color-mix(in srgb, var(--color-nothing-white) 30%, transparent);
@@ -167,11 +165,17 @@
   --theme-sheen-depth: color-mix(in srgb, var(--color-nothing-black) 6%, transparent);
 }
 
+/* Scope light-mode text darkening to glass surfaces so Settings keeps its base tokens. */
+[data-theme="light"][data-surface="liquid"] .bg-widget-surface {
+  --theme-text-secondary: color-mix(in srgb, var(--color-nothing-black) 78%, transparent);
+  --theme-text-muted: color-mix(in srgb, var(--color-nothing-black) 72%, transparent);
+}
+
 /* Liquid Glass hides only the outer border while keeping --theme-border-widget
-   intact for dot matrices and inner controls (and red drag feedback). */
+   non-transparent for dot matrices and inner controls (and red drag feedback).
+   :not(...) keeps specificity above island.css's .island-pill.playing/expanded rules. */
 [data-surface="liquid"] .bg-widget-surface[data-widget-id]:not(.border-nothing-widget-red),
-[data-surface="liquid"] .island-pill.playing,
-[data-surface="liquid"] .island-pill.expanded {
+[data-surface="liquid"] .island-pill:not(.border-nothing-widget-red) {
   border-color: transparent;
 }
 
