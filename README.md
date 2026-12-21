@@ -4,6 +4,8 @@ A Nothing OS-inspired desktop wallpaper application for Windows.
 
 > **Disclaimer:** Unofficial fan project. Not affiliated with or endorsed by Nothing Technology Limited.
 
+![XN Wallpaper screenshot](web/screenshot.png)
+
 ## Quick Install (PowerShell)
 
 Run in Windows PowerShell:

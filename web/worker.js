@@ -29,7 +29,9 @@ export default {
       });
 
       if (!res.ok) {
-        return new Response("Release manifest not found", { status: 404 });
+        return new Response(`Release manifest not found (${res.status})`, {
+          status: res.status === 404 ? 404 : 502,
+        });
       }
 
       return new Response(res.body, {
@@ -42,26 +44,32 @@ export default {
       });
     }
 
-    // 2. Direct installer download: /download -> 302 redirect directly to public GitHub release asset
+    // 2. Direct installer download: /download -> 302 redirect to the NSIS installer.
+    // Uses latest.json (same source as the updater) to avoid GitHub API rate limits.
     if (path === "/download") {
-      const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
-      const res = await fetch(apiUrl, {
+      const manifestUrl = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest/download/latest.json`;
+      const res = await fetch(manifestUrl, {
         headers: { "User-Agent": "nothing-wallpaper-worker" },
       });
       if (!res.ok) {
-        return new Response("Release not found", { status: 404 });
+        return new Response(`Release manifest not found (${res.status})`, {
+          status: res.status === 404 ? 404 : 502,
+        });
       }
 
-      const release = await res.json();
-      const exeAsset = release.assets?.find(
-        (a) => a.name.endsWith(".exe") || a.name.endsWith(".msi"),
-      );
+      const manifest = await res.json();
+      const installerUrl =
+        manifest.platforms?.["windows-x86_64-nsis"]?.url ||
+        Object.values(manifest.platforms || {})
+          .map((p) => p?.url)
+          .find((u) => typeof u === "string" && u.endsWith(".exe")) ||
+        manifest.platforms?.["windows-x86_64"]?.url;
 
-      if (!exeAsset || !exeAsset.browser_download_url) {
-        return new Response("Installer asset not found", { status: 404 });
+      if (!installerUrl) {
+        return new Response("Installer asset not found in manifest", { status: 502 });
       }
 
-      return Response.redirect(exeAsset.browser_download_url, 302);
+      return Response.redirect(installerUrl, 302);
     }
 
     // 3. Screenshot image: /screenshot.png (cached via Cloudflare Edge Cache)
